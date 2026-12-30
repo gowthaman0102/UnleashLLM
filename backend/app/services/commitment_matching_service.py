@@ -195,12 +195,13 @@ def compute_deterministic_match_signals(
         reasons.append("evidence_pending_human_verification")
 
     clamped = min(Decimal("1.0000"), score.quantize(Decimal("0.0001")))
-    is_plausible = (
-        category_match is True
-        or text_sim >= 0.25
-        or (location_match is True and unit_compatible is True)
+    strong_structural_match = (
+        (location_match is True and unit_compatible is True)
+        or (entity_match is True and unit_compatible is True)
+        or (location_match is True and text_sim >= 0.15)
     )
-    if category_match is False and text_sim < 0.35:
+    is_plausible = category_match is True or text_sim >= 0.25 or strong_structural_match
+    if category_match is False and text_sim < 0.35 and not strong_structural_match:
         is_plausible = False
 
     dimensions = {

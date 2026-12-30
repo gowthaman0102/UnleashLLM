@@ -212,6 +212,14 @@ Phase 5 adds end-to-end evidence management, extraction, M:N commitment-to-evide
 - **Matching & promise drift (`Stages 5.3–5.5`):** Bounded `AccountabilityAnalysisRun` execution (`POST /projects/{id}/accountability/analyze`), M:N matching only against `approved` commitments (`GET /projects/{id}/matches`, `GET/POST /commitments/{id}/matches`, `POST /matches/{id}/review`, `GET /projects/{id}/unmatched-commitments`), deterministic unit conversion (`accountability_units.py`), missed-deadline / delayed-implementation / missing-periodic-report / quantity-shortfall / contradictory-evidence / amendment findings (`GET /projects/{id}/findings`, `POST /findings/{id}/review`), and `CommitmentAmendment` authorization workflows (`GET /projects/{id}/amendments`, `POST /commitments/{id}/amendments`, `POST /amendments/{id}/review`) with reassessment support (`?reassess=true`).
 - **Accountability dashboards (`Stage 5.6`):** `GET /api/v1/projects/{project_id}/accountability` and `GET /api/v1/accountability/summary`, five distinct commitment indicator states (`no_evidence_submitted`, `evidence_submitted_unreviewed`, `evidence_verified`, `potential_discrepancy_identified`, `discrepancy_confirmed`), audit timeline linking back to source documents, and Next.js `/evidence`, `/accountability`, and `/projects/[id]/accountability` routes.
 
+#### Known limitations (Phase 5)
+
+- Authentication/RBAC, multi-user permissions, OCR for scanned image-only PDFs, vector/RAG retrieval, and MapLibre spatial views are not yet implemented.
+- `/dashboard` displays the Phase 2 system-health overview; live project and cross-project accountability metrics reside on `/accountability` and `/projects/[id]/accountability`.
+- Identical duplicate monitoring reports uploaded for the same period and location will sum cumulatively in deterministic shortfall checks unless a human reviewer rejects the duplicate evidence item.
+- Strict verbatim source-quote provenance verification rejects AI candidates when the local model paraphrases or reorders source sentences instead of quoting verbatim.
+- Real LLM extraction and matching require `ollama serve` running locally on port `11434` with `qwen3:4b` installed.
+
 ## Safety and data labeling
 
 Synthetic demonstration records must be explicitly labeled as synthetic. The application must never present synthetic records as actual government records or real environmental findings.

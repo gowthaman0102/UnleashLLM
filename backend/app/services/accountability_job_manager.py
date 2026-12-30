@@ -203,6 +203,46 @@ def _execute_accountability_run(
 
             now = datetime.now(UTC)
 
+            # Re-query current active entities inside the persistence transaction so
+            # mid-run edits, rejections, or amendment approvals are reflected accurately.
+            approved_commitments = list(
+                persist_db.execute(
+                    select(Commitment)
+                    .where(
+                        Commitment.project_id == project_id,
+                        Commitment.is_active.is_(True),
+                        Commitment.review_status == "approved",
+                    )
+                    .order_by(Commitment.created_at.asc())
+                )
+                .scalars()
+                .all()
+            )
+            active_evidence = list(
+                persist_db.execute(
+                    select(Evidence)
+                    .where(
+                        Evidence.project_id == project_id,
+                        Evidence.is_active.is_(True),
+                        Evidence.review_status != "rejected",
+                    )
+                    .order_by(Evidence.created_at.asc())
+                )
+                .scalars()
+                .all()
+            )
+            amendments = list(
+                persist_db.execute(
+                    select(CommitmentAmendment).where(
+                        CommitmentAmendment.project_id == project_id
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            commitment_by_id = {c.id: c for c in approved_commitments}
+            evidence_by_id = {e.id: e for e in active_evidence}
+
             # Re-fetch active matches to preserve human-verified matches & supersede pending ones cleanly.
             existing_matches = list(
                 persist_db.execute(
@@ -230,6 +270,11 @@ def _execute_accountability_run(
             new_matches_by_pair: dict[tuple[UUID, UUID], CommitmentEvidenceMatch] = {}
             created_match_rows: list[CommitmentEvidenceMatch] = []
             for cand in evaluated_matches:
+                if (
+                    cand.commitment_id not in commitment_by_id
+                    or cand.evidence_id not in evidence_by_id
+                ):
+                    continue
                 pair = (cand.commitment_id, cand.evidence_id)
                 if pair in verified_pairs:
                     # Preserve human decision & existing verified link!
@@ -262,8 +307,6 @@ def _execute_accountability_run(
             persist_db.flush()
 
             # Build full active links mapping for Stage 5.4 drift detection
-            commitment_by_id = {c.id: c for c in approved_commitments}
-            evidence_by_id = {e.id: e for e in active_evidence}
             all_active_matches = list(verified_pairs.values()) + created_match_rows
             matches_and_evidence: list[
                 tuple[UUID | None, Commitment, str, str, Evidence]

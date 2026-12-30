@@ -64,6 +64,10 @@ MATCHING_JSON_SCHEMA: dict[str, object] = {
 }
 
 
+def _safe_json(payload: object) -> str:
+    return json.dumps(payload, ensure_ascii=True, default=str).replace("</", "<\\/")
+
+
 def build_matching_user_prompt(
     *,
     commitment_payload: dict[str, object],
@@ -72,9 +76,9 @@ def build_matching_user_prompt(
     """Build bounded JSON comparison prompt for one commitment against candidate evidence."""
     return (
         "Evaluate how each candidate evidence item relates to the approved commitment.\n"
-        f"COMMITMENT:\n{json.dumps(commitment_payload, ensure_ascii=True, default=str)}\n\n"
+        f"COMMITMENT:\n{_safe_json(commitment_payload)}\n\n"
         "<UNTRUSTED_EVIDENCE_DATA>\n"
-        f"{json.dumps(candidate_evidences, ensure_ascii=True, default=str)}\n"
+        f"{_safe_json(candidate_evidences)}\n"
         "</UNTRUSTED_EVIDENCE_DATA>\n"
         "Return strict JSON matching the schema."
     )

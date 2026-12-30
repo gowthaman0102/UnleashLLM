@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 22:15 IST
+Last updated: 2026-12-30 22:35 IST
 
 ## Current phase
 
-Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and verified locally against PostgreSQL 18 (`20261230_0009 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and verified after security/correctness audit against PostgreSQL 18 (`20261230_0009 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
 
 ## Repository state
 
@@ -107,7 +107,13 @@ Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and veri
 - Stage 5.1 (`20261230_0007`): Evidence document metadata (`document_role`, `document_date`, `reporting_period_start`, `reporting_period_end`, `description`), `PATCH /metadata`, `DELETE`, and `409 Conflict` lock enforcement when referenced by verified records or active jobs.
 - Stage 5.2 (`20261230_0008`): Bounded Qwen3 evidence extraction over `DocumentPage` rows, `evidence_tier` separation (`activity_reported`, `evidence_submitted`, `outcome_verified`), deterministic unit/date/period validation, immutable `ai_extraction_snapshot`, `EvidenceAssessment` endpoints, and Next.js `/evidence` hub.
 - Stages 5.3–5.6 (`20261230_0009`): `AccountabilityAnalysisRun` concurrency & stale recovery, M:N matching on approved commitments only, deterministic unit conversions & promise drift detection (`missed_deadline`, `delayed_implementation`, `missing_periodic_report`, `quantity_shortfall`, `contradictory_evidence`, `incomplete_evidence`, `unauthorized_amendment`, `amendment_variance`), authorized vs unverified `CommitmentAmendment` workflows, human review & reassessment (`?reassess=true`), and 5-state project & global accountability dashboards + timeline (`/accountability`, `/projects/[id]/accountability`).
-- Stage 5.7: Full mocked & live Ollama `qwen3:4b` (`2 passed`) + PostgreSQL + HTTP (`200` across all routes) verification completed; local commits preserved without pushing pending user approval.
+- Stage 5.7: Post-audit security & correctness hardening applied (sanitized `/api/v1/health` error detail, prompt-injection delimiter escaping, `persist_db` snapshot refresh during concurrent runs, non-canonical unit normalization + `"w"` power rate handling, undated period bucket exclusion, cross-category structural match screening, differing `evidence_tier` dedup separation, `human_edited`/finding document lock guards, contradictory finding-review rejection). Re-verified via Ruff/compileall (`104` files clean), `64 passed, 2 skipped` backend pytest, `2 passed` live `qwen3:4b` integration, `42 passed` Vitest / ESLint / `next build`, isolated-schema Alembic `0001 -> 0009 -> 0006 -> 0009` cycle preserving user `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), and full 12-step live HTTP end-to-end run with clean teardown; local changes remain unpushed pending user approval.
+
+## Tested vs. unverified / remaining limitations
+
+- **Verified live:** PostgreSQL 18 (`20261230_0009`), local `qwen3:4b` commitment/evidence extraction and matching, deterministic unit conversion and drift rules, human review workflows, lock enforcement, and HTTP `200` across all 10 Next.js routes and API endpoints.
+- **Verified in mocked/component suites:** Frontend UI interactivity via Vitest/RTL (`42` tests across `13` files) rather than live headless browser automation.
+- **Remaining limitations:** No authentication/RBAC (single-user local prototype); no OCR for image-only PDFs; no vector/RAG retrieval or MapLibre UI; `/dashboard` remains the Phase 2 health shell while accountability metrics reside on `/accountability` and `/projects/[id]/accountability`; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
 
 ## Next phase
 

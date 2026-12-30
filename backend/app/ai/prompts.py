@@ -129,7 +129,12 @@ def build_chunk_user_prompt(
     rendered_blocks: str,
 ) -> str:
     """Build prompt wrapping untrusted document blocks in explicit data delimiters."""
-    safe_name = document_filename.replace("\n", " ").replace("\r", " ")[:200]
+    safe_name = (
+        document_filename.replace("\n", " ")
+        .replace("\r", " ")
+        .replace("<", "")
+        .replace(">", "")[:200]
+    )
     return (
         f"Document filename (metadata only): {safe_name}\n"
         f"Chunk {chunk_index + 1} of {total_chunks}.\n"

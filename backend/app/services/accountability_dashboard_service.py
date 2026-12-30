@@ -297,7 +297,9 @@ def build_project_accountability_dashboard(
             reassessment_needed = True
             reassessment_reason = "Approved commitments and extracted evidence have not yet been analyzed together."
         else:
-            cutoff = latest_completed_run.completed_at
+            cutoff = (
+                latest_completed_run.started_at or latest_completed_run.completed_at
+            )
             newer_evidence = any(e.updated_at > cutoff for e in evidence_items)
             newer_commitments = any(
                 (c.reviewed_at or c.updated_at) > cutoff for c in approved_commitments

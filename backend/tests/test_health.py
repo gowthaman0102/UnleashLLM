@@ -23,7 +23,7 @@ def test_health_endpoint_reports_successful_database_test(monkeypatch) -> None:
 
 def test_health_endpoint_reports_database_failure(monkeypatch) -> None:
     def fail_connection() -> None:
-        raise SQLAlchemyError("database unavailable")
+        raise SQLAlchemyError("postgresql://terratrace:secret-pw@localhost/db down")
 
     monkeypatch.setattr(health_module, "test_database_connection", fail_connection)
     response_object = Response()
@@ -32,3 +32,5 @@ def test_health_endpoint_reports_database_failure(monkeypatch) -> None:
     assert response["status"] == "degraded"
     assert response["database"]["status"] == "unhealthy"
     assert response["database"]["connection_tested"] is True
+    assert "secret-pw" not in response["database"]["detail"]
+    assert "postgresql://" not in response["database"]["detail"]

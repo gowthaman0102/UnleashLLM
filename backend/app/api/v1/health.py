@@ -37,7 +37,7 @@ def health(response: Response) -> dict[str, object]:
     }
     try:
         test_database_connection()
-    except (SQLAlchemyError, OSError) as exc:
+    except (SQLAlchemyError, OSError):
         logger.warning("Database health check failed", exc_info=True)
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return {
@@ -47,7 +47,7 @@ def health(response: Response) -> dict[str, object]:
                 "status": "unhealthy",
                 "backend": "postgresql",
                 "connection_tested": True,
-                "detail": str(exc),
+                "detail": "Database connection test failed.",
             },
         }
     return {

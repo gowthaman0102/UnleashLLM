@@ -288,6 +288,15 @@ def test_accountability_matching_drift_amendment_reassessment_and_dashboard(
                     rev_finding.json()["discrepancy_status"] == "confirmed_discrepancy"
                 )
 
+                bad_finding_rev = client.post(
+                    f"/api/v1/findings/{shortfall['id']}/review",
+                    json={
+                        "decision": "rejected",
+                        "discrepancy_status": "confirmed_discrepancy",
+                    },
+                )
+                assert bad_finding_rev.status_code == 422
+
                 # 4. Formal Amendment flow preserving original Commitment fields & locking amend_doc
                 am_res = client.post(
                     f"/api/v1/commitments/{c_trees.id}/amendments",

@@ -184,6 +184,7 @@ def _deduplicate_evidence(
                 idx
                 for idx, existing in enumerate(unique)
                 if _norm_key(existing.title) == _norm_key(item.title)
+                and existing.evidence_tier == item.evidence_tier
                 and existing.measured_value == item.measured_value
                 and (existing.unit or "").lower() == (item.unit or "").lower()
                 and existing.evidence_date == item.evidence_date

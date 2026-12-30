@@ -16,6 +16,7 @@ from app.models.audit_event import AuditEvent
 from app.models.commitment import Commitment, CommitmentExtractionRun
 from app.models.document import Document, DocumentExtractionRun
 from app.models.evidence import Evidence, EvidenceAssessment, EvidenceExtractionRun
+from app.models.finding import Finding
 from app.models.project import Project
 from app.models.review import Review
 from app.schemas.document import DocumentMetadataUpdate, DocumentRole
@@ -203,18 +204,22 @@ def get_document_lock_reasons(db: Session, document_ids: list[UUID]) -> dict[UUI
                     "Document is referenced by commitment review history.",
                 )
 
-    # Verified/reviewed evidence or assessments referencing source_document_id
+    # Verified/reviewed evidence, edited evidence, or assessments referencing source_document_id
     evidence_rows = db.execute(
-        select(Evidence.id, Evidence.source_document_id, Evidence.review_status).where(
-            Evidence.source_document_id.in_(document_ids)
-        )
+        select(
+            Evidence.id,
+            Evidence.source_document_id,
+            Evidence.review_status,
+            Evidence.reviewed_at,
+            Evidence.human_edited,
+        ).where(Evidence.source_document_id.in_(document_ids))
     ).all()
     evidence_to_doc: dict[UUID, UUID] = {}
-    for eid, doc_id, review_status in evidence_rows:
+    for eid, doc_id, review_status, reviewed_at, human_edited in evidence_rows:
         if doc_id is None:
             continue
         evidence_to_doc[eid] = doc_id
-        if review_status != "pending_review":
+        if review_status != "pending_review" or reviewed_at is not None or human_edited:
             reasons.setdefault(
                 doc_id,
                 "Document is referenced by verified or reviewed evidence records.",
@@ -266,6 +271,26 @@ def get_document_lock_reasons(db: Session, document_ids: list[UUID]) -> dict[UUI
                 reasons.setdefault(
                     doc_id,
                     "Document is referenced by commitment-evidence matching records.",
+                )
+
+        finding_eids = set(
+            db.execute(
+                select(Finding.evidence_id).where(
+                    Finding.evidence_id.in_(list(evidence_to_doc.keys())),
+                    Finding.is_active.is_(True),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for eid in finding_eids:
+            if eid is None:
+                continue
+            doc_id = evidence_to_doc.get(eid)
+            if doc_id is not None:
+                reasons.setdefault(
+                    doc_id,
+                    "Document is referenced by promise drift finding records.",
                 )
 
     amendment_doc_ids = set(

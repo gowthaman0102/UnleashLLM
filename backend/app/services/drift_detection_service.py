@@ -11,11 +11,12 @@ from app.models.amendment import CommitmentAmendment
 from app.models.commitment import Commitment
 from app.models.evidence import Evidence
 from app.services.accountability_units import compare_units_and_convert
+from app.services.commitment_validation import normalize_unit
 
 _CONCENTRATION_OR_NOISE_UNITS = frozenset(
     {"mg/l", "mg/nm3", "ug/m3", "ppm", "db(a)", "db"}
 )
-_RATE_OR_PERCENT_UNITS = frozenset({"%", "kld", "mld", "tpd", "tpa", "kw", "mw"})
+_RATE_OR_PERCENT_UNITS = frozenset({"%", "w", "kld", "mld", "tpd", "tpa", "kw", "mw"})
 
 
 @dataclass(frozen=True)
@@ -425,7 +426,8 @@ def detect_promise_drift(
 
         # 4. Deterministic numeric quantity comparison across substantive evidence
         if eff_target is not None and eff_unit is not None and substantive:
-            unit_key = eff_unit.strip().lower()
+            canon_eff_unit, _ = normalize_unit(eff_unit)
+            unit_key = (canon_eff_unit or eff_unit).strip().lower()
             compatible_vals: list[tuple[UUID | None, Evidence, Decimal, str]] = []
             incompatible_evs: list[tuple[UUID | None, Evidence, str]] = []
 
@@ -492,13 +494,15 @@ def detect_promise_drift(
                         (ev.location or "").strip().lower(),
                     )
                     by_bucket.setdefault(bucket_key, []).append((m_id, ev, val))
-                for bucket_items in by_bucket.values():
+                for bucket_key, bucket_items in by_bucket.items():
+                    if bucket_key[0] is None and bucket_key[1] is None:
+                        continue
                     if len(bucket_items) >= 2:
                         vals = [x[2] for x in bucket_items]
                         hi, lo = max(vals), min(vals)
                         if hi > Decimal("0") and ((hi - lo) / hi) > Decimal("0.05"):
-                            ev_a_id, ev_a, val_a = bucket_items[0]
-                            _, ev_b, val_b = bucket_items[1]
+                            ev_a_id, ev_a, val_a = min(bucket_items, key=lambda x: x[2])
+                            _, ev_b, val_b = max(bucket_items, key=lambda x: x[2])
                             findings.append(
                                 DetectedDriftCandidate(
                                     commitment_id=comm.id,

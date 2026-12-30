@@ -364,6 +364,14 @@ def review_finding(
     finding = db.get(Finding, finding_id)
     if finding is None:
         raise HTTPException(status_code=404, detail="Finding not found.")
+    if (
+        data.decision != "approved"
+        and data.discrepancy_status == "confirmed_discrepancy"
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Only approved findings can be marked confirmed_discrepancy.",
+        )
 
     previous_status = finding.review_status
     previous_disc = finding.discrepancy_status

@@ -131,7 +131,12 @@ def build_evidence_chunk_user_prompt(
     reporting_period_label: str | None = None,
 ) -> str:
     """Build bounded prompt wrapping untrusted evidence blocks in explicit data delimiters."""
-    safe_name = document_filename.replace("\n", " ").replace("\r", " ")[:200]
+    safe_name = (
+        document_filename.replace("\n", " ")
+        .replace("\r", " ")
+        .replace("<", "")
+        .replace(">", "")[:200]
+    )
     meta_parts = [f"Document filename (metadata only): {safe_name}"]
     if document_date:
         meta_parts.append(f"Document date metadata: {document_date}")

@@ -244,14 +244,23 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 
 ## Phase 5 results
 
-- Backend deterministic/PostgreSQL pytest (`pytest -q`, opt-in live tests skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `63 passed, 2 skipped` in 88.84s.
-- Backend live Ollama + PostgreSQL integration (`RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py`): `2 passed` in 53.19s (`test_real_ollama_qwen3_end_to_end_extraction_edit_and_review` and `test_real_ollama_qwen3_phase5_evidence_matching_and_drift`).
-- Backend Ruff format check, Ruff check, and `python -m compileall -q backend\app`: passed across all 104 files.
-- Alembic current revision on PostgreSQL 18: `20261230_0009 (head)` (upgrade/downgrade/re-upgrade tested across `0007`, `0008`, and `0009`).
-- Frontend Vitest: `42 passed` across `13` test files.
-- Frontend ESLint: passed (`0` errors).
-- Frontend production build (`next build`): passed (static + dynamic routes `/`, `/accountability`, `/commitments`, `/dashboard`, `/evidence`, `/projects`, `/projects/[id]`, `/projects/[id]/accountability`, `/projects/[id]/edit`, `/projects/new`).
-- Live detached HTTP server checks (`uvicorn` + `next start` + `ollama` + PostgreSQL 18): HTTP `200` on `/api/v1/health/live`, `/api/v1/health`, `/api/v1/health/llm`, `/api/v1/accountability/summary`, `/api/v1/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0/accountability`, and all 8 checked Next.js routes (`/`, `/dashboard`, `/projects`, `/commitments`, `/evidence`, `/accountability`, `/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0`, `/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0/accountability`). Pre-existing project records preserved; synthetic test rows cleaned (`0` test leftovers).
+- Backend deterministic/PostgreSQL pytest (`pytest -v`, opt-in live Ollama tests skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `64 passed, 2 skipped` in 89.89s (includes post-audit regression coverage for DB health sanitization, prompt delimiter escaping, non-canonical rate/percent unit comparisons, undated bucket filtering, cross-category structural matching, differing evidence-tier deduplication, and conflicting finding-review guardrails).
+- Backend live Ollama + PostgreSQL integration (`RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py` with local `ollama serve` on port `11434`): `2 passed` in 55.10s (`test_real_ollama_qwen3_end_to_end_extraction_edit_and_review` and `test_real_ollama_qwen3_phase5_evidence_matching_and_drift`).
+- Backend Ruff format check (`104 files already formatted`), Ruff lint check (`All checks passed!`), and `python -m compileall -q app tests`: passed.
+- Alembic migration verification on PostgreSQL 18:
+  - Working DB (`public` schema): `20261230_0009 (head)` confirmed; pre-existing Phase 1–4 records intact (`2` projects, `4` documents, `48` document pages, `6` commitments).
+  - Isolated schema (`mig_test_isolated_verify`, dropped after test): full chain `0001 -> 20261230_0009 (head) -> downgrade 20261230_0006 -> upgrade 20261230_0009 (head)` verified across all 17 tables, foreign keys, check constraints, and partial unique indexes without touching `public` schema data.
+- Frontend Vitest (`npm test`): `42 passed` across `13` test files in 19.75s.
+- Frontend ESLint (`npm run lint`): passed (`0` errors).
+- Frontend production build (`npm run build`, Next.js 16.5.3 Turbopack): passed (routes `/`, `/accountability`, `/commitments`, `/dashboard`, `/evidence`, `/projects`, `/projects/[id]`, `/projects/[id]/accountability`, `/projects/[id]/edit`, `/projects/new`).
+- Live HTTP end-to-end verification (`uvicorn` + `next start` + `ollama serve` `qwen3:4b` + PostgreSQL 18):
+  - Verified `/api/v1/health/live` (`200`), `/api/v1/health` (`200`), `/api/v1/health/llm` (`200`), CORS preflight (`200`), synthetic project create (`201`), invalid `.exe` rejection (`422`), commitment + evidence uploads with SHA-256 verification (`201`), role filtering (`200`), text extraction (`200`), `qwen3:4b` commitment extraction (`202` -> `completed`, `2` commitments, prompt injection ignored) + approval (`200`), `qwen3:4b` evidence extraction (`202` -> `completed`, `3` items) + classification + assessment (`201`) + lock protection (`409 Conflict` on delete), `qwen3:4b` matching (`4` matches with explanations & citations), deterministic drift detection (`2` `potential_discrepancy` findings, `0` auto-confirmed), human review confirmation (`confirmed_discrepancy`) + dismissal (`dismissed`), project & global accountability dashboards (`200`), all `10` Next.js frontend routes returning HTTP `200`, and project deletion (`204` -> `404`) + verified teardown (`public` DB counts and `storage/uploads` restored cleanly to pre-test user state).
+
+## Phase 5 implemented vs. tested vs. remaining limitations
+
+- **Implemented & tested:** Document roles/reporting-period metadata and `409` referential lock protection (`20261230_0007`), bounded evidence extraction/classification/assessments (`20261230_0008`), M:N commitment-to-evidence matching, deterministic unit conversion and promise drift detection, formal vs. unverified commitment amendments (`20261230_0009`), human review & audit trails, reassessment workflows, and project/global accountability dashboards/routes.
+- **Tested only via mocked unit/component suites:** Browser DOM interactions (via Vitest + React Testing Library) and frontend error/polling states; live HTTP checks verified HTTP `200` SSR/route serving and live API workflows end-to-end rather than headless browser UI automation.
+- **Remaining limitations:** Single-user local prototype without authentication/RBAC; OCR unavailable for image-only PDFs; no vector/RAG semantic search or MapLibre spatial views yet; `/dashboard` retains the Phase 2 health overview shell while accountability summaries live on `/accountability` and `/projects/[id]/accountability`; duplicate uploads of identical reports for the same period/location can double-count cumulative quantities unless rejected by a human reviewer; strict verbatim quote provenance verification rejects LLM candidates that paraphrase or reorder source sentences (`rejected_candidates_count`); live Ollama tests require `ollama serve` listening locally on port `11434`.
 
 ## Planned test layers
 

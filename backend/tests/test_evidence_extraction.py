@@ -20,7 +20,10 @@ from app.models.review import Review
 from app.schemas.project import ProjectCreate
 from app.services import evidence_job_manager
 from app.services.document_service import upload_document
-from app.services.evidence_extraction_engine import run_evidence_extraction_engine
+from app.services.evidence_extraction_engine import (
+    _deduplicate_evidence,
+    run_evidence_extraction_engine,
+)
 from app.services.extraction_service import extract_document
 from app.services.project_service import create_project, delete_project
 from tests.test_extraction import upload_file
@@ -324,6 +327,12 @@ def test_evidence_engine_tiers_normalization_source_rejection_and_overlap_dedup(
     assert bod.unit == "mg/L"
     assert bod.source_page == 2
     assert bod.document_page_id == page2_id
+
+    # Different evidence_tier with same title must not collapse into one item
+    tier_alt = plantation.model_copy(update={"evidence_tier": "activity_reported"})
+    kept, removed = _deduplicate_evidence([plantation, tier_alt])
+    assert len(kept) == 2
+    assert removed == 0
 
 
 def test_evidence_extraction_api_persistence_retry_edit_assessment_review_and_reextract(
