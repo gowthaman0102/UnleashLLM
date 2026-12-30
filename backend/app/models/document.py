@@ -22,7 +22,7 @@ from app.db.base import Base
 from app.db.types import TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
-    from app.models.commitment import Commitment
+    from app.models.commitment import Commitment, CommitmentExtractionRun
     from app.models.evidence import Evidence
     from app.models.project import Project
     from app.models.user import User
@@ -58,6 +58,9 @@ class Document(UUIDMixin, TimestampMixin, Base):
     commitments: Mapped[list["Commitment"]] = relationship(back_populates="document")
     evidence: Mapped[list["Evidence"]] = relationship(back_populates="source_document")
     extraction_runs: Mapped[list["DocumentExtractionRun"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+    commitment_extraction_runs: Mapped[list["CommitmentExtractionRun"]] = relationship(
         back_populates="document", cascade="all, delete-orphan"
     )
 

@@ -11,6 +11,10 @@ from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
+from app.services.commitment_job_manager import (
+    recover_orphaned_commitment_runs,
+    shutdown_commitment_jobs,
+)
 from app.services.worker_registry import shutdown_all, startup_cleanup
 
 
@@ -19,7 +23,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Configure application lifecycle resources."""
     configure_logging()
     startup_cleanup()
+    recover_orphaned_commitment_runs()
     yield
+    shutdown_commitment_jobs(wait=True)
     shutdown_all()
 
 
