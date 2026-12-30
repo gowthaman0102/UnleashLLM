@@ -1,0 +1,55 @@
+"""Environment-based application settings."""
+
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = Field(default="TerraTrace AI", validation_alias="APP_NAME")
+    app_version: str = Field(default="0.1.0", validation_alias="APP_VERSION")
+    app_env: str = Field(default="development", validation_alias="APP_ENV")
+    api_v1_prefix: str = Field(default="/api/v1", validation_alias="API_V1_PREFIX")
+    log_level: str = Field(default="INFO", validation_alias="LOG_LEVEL")
+    secret_key: str = Field(default="change-me", validation_alias="SECRET_KEY")
+    database_url: str = Field(
+        default="postgresql+psycopg://terratrace:change-me@localhost:5432/terratrace",
+        validation_alias="DATABASE_URL",
+    )
+    database_pool_pre_ping: bool = Field(
+        default=True, validation_alias="DATABASE_POOL_PRE_PING"
+    )
+    database_pool_recycle: int = Field(
+        default=1800, validation_alias="DATABASE_POOL_RECYCLE"
+    )
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"],
+        validation_alias="BACKEND_CORS_ORIGINS",
+    )
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: object) -> object:
+        """Parse comma-separated CORS origins from environment configuration."""
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()
+
+
+settings = get_settings()

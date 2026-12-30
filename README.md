@@ -52,7 +52,32 @@ Development proceeds in controlled phases. Every meaningful task updates `docume
 
 ## Setup
 
-Setup instructions will be expanded in Phase 1 and Phase 2. Until then, use `.env.example` as the configuration reference and do not commit real secrets.
+### Backend foundation
+
+```powershell
+cd backend
+python -m venv .venv
+.\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt
+.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Copy the root `.env.example` to `.env` and replace placeholder values locally. Never commit `.env` or real credentials.
+
+The health endpoints are:
+
+- `GET /api/v1/health/live` — application liveness
+- `GET /api/v1/health` — application and real PostgreSQL connection test
+
+OpenAPI documentation is available at `/docs`, `/redoc`, and `/openapi.json`.
+
+Database migrations are managed with Alembic:
+
+```powershell
+cd backend
+.\\.venv\\Scripts\\alembic.exe upgrade head
+```
+
+Do not run migrations against an unknown database. Verify the target database and credentials before applying schema changes.
 
 ## Safety and data labeling
 

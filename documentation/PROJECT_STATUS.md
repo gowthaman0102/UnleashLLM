@@ -4,7 +4,7 @@ Last updated: 2026-12-30 10:45 IST
 
 ## Current phase
 
-Phase 0 — Repository inspection and engineering plan — complete
+Phase 1 — Backend foundation — implementation complete; database acceptance blocked
 
 ## Repository state
 
@@ -40,10 +40,30 @@ Phase 0 — Repository inspection and engineering plan — complete
 - Project structure established
 - README, `.gitignore`, and `.env.example` created
 
-## Remaining Phase 0 tasks
+## Phase 1 implementation
 
-- Commit and push the documentation synchronization.
+- FastAPI application factory and API versioning
+- Pydantic environment settings
+- SQLAlchemy 2.x engine/session management
+- Psycopg 3 PostgreSQL driver
+- Declarative base and initial relational models
+- Alembic initial migration
+- Liveness and database health endpoints
+- CORS configuration
+- Structured logging and centralized exceptions
+- Request ID middleware
+- OpenAPI documentation
+- Unit tests for settings, database configuration, models, and health behavior
+
+## Remaining Phase 1 acceptance
+
+- PostgreSQL server must accept TCP connections.
+- An actual database and role credential must be provided locally.
+- Existing databases must be listed without creating or dropping anything.
+- Alembic migration must run against the verified development database.
+- Actual database health must return healthy.
+- The FastAPI HTTP server must be started and live endpoint tested over HTTP.
 
 ## Next phase
 
-Phase 1 — Backend foundation, database connection, SQLAlchemy, Alembic, health endpoint, API documentation, and backend tests.
+Phase 2 — Frontend foundation, only after Phase 1 acceptance passes.
