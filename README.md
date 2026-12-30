@@ -8,7 +8,7 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 0 — Repository inspection and engineering plan is complete. The target GitHub repository was empty, so the current workspace is a clean clone and was prepared for controlled development.
+Phase 2 — Frontend foundation is complete. The Next.js/TypeScript/Tailwind frontend is connected to the FastAPI health endpoints.
 
 ## Planned architecture
 
@@ -78,6 +78,26 @@ cd backend
 ```
 
 Do not run migrations against an unknown database. Verify the target database and credentials before applying schema changes.
+
+### Frontend foundation
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Create `frontend/.env.local` from `frontend/.env.example` when a backend URL other than `http://localhost:8000` is required.
+
+Frontend verification:
+
+```powershell
+npm test
+npm run lint
+npm run build
+```
+
+The landing page is `/`, and the dashboard shell is `/dashboard`.
 
 ## Safety and data labeling
 

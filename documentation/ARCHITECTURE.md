@@ -68,4 +68,4 @@ Every extracted commitment, drift finding, evidence assessment, and report claim
 
 ## Current state
 
-Phase 0 establishes repository structure and documentation. Backend, frontend, database, and processing code will be added in later phases.
+Phase 1 provides the FastAPI/PostgreSQL foundation and initial migration. Phase 2 adds the Next.js/TypeScript/Tailwind frontend foundation, responsive navigation, landing page, dashboard shell, reusable design system, and backend health API client.

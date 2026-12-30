@@ -54,6 +54,35 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Detached HTTP client returned OpenAPI `STATUS=200` with OpenAPI 3.1.0 and health paths.
 - Actual HTTP health and OpenAPI acceptance passed.
 
+## Phase 2 validation
+
+- Frontend dependency installation
+- Frontend Vitest suite
+- Frontend ESLint
+- Frontend production build
+- Landing page HTTP request
+- Dashboard HTTP request
+- Backend CORS preflight
+- API client unit tests
+- Health status loading/error/success tests
+- Responsive navigation toggle test
+- Landing page and dashboard rendering tests
+
+## Phase 2 results
+
+- 9 frontend Vitest tests passed in 4.41s across 5 test files.
+- Frontend ESLint passed.
+- Frontend production build passed.
+- Next.js route output contained `/` and `/dashboard`.
+- Landing page detached HTTP probe returned `STATUS=200`.
+- Dashboard detached HTTP probe returned `STATUS=200`.
+- Backend CORS preflight from `http://localhost:3000` returned `200` with `access-control-allow-origin: http://localhost:3000`.
+- Backend live health HTTP returned `200`.
+- Backend database health HTTP returned `200` with `connection_tested:true` and `SELECT 1 succeeded`.
+- OpenAPI HTTP returned `200`.
+- Production dependency audit returned 0 vulnerabilities.
+- Full dependency audit reported 5 dev-tool vulnerabilities in Vitest/jsdom/tinypool/parse5; these do not affect production dependencies and are documented as remaining dev-tool risk.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

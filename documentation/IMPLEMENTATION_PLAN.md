@@ -62,6 +62,7 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Create reusable design system and responsive navigation.
 - Create landing page and dashboard shell.
 - Connect frontend health check to backend.
+- Phase 2 complete: Next.js 16.5.3, TypeScript, Tailwind CSS 4, reusable components, responsive navigation, landing page, dashboard shell, health API client, loading/error/success states, Vitest tests, ESLint, and production build.
 
 ## Phase 3 — Project and Document Management
 - Implement project CRUD APIs and UI.
