@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import {
   extractDocument,
   fetchDocumentPages,
+  fetchExtractionRunPages,
   fetchExtractionRuns,
   fetchProjectDocuments,
   uploadProjectDocument,
@@ -40,6 +41,7 @@ export function DocumentUploadPanel({ projectId }: Props) {
   const [success, setSuccess] = useState<string | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
   const [runs, setRuns] = useState<ExtractionRun[]>([]);
+  const [runPages, setRunPages] = useState<Record<string, DocumentPage[]>>({});
   const [selectedDocument, setSelectedDocument] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
 
@@ -125,8 +127,16 @@ export function DocumentUploadPanel({ projectId }: Props) {
         setSuccess("Extraction complete.");
         setSelectedDocument(documentId);
         await load();
+        const runList = await fetchExtractionRuns(documentId);
+        setRuns(runList);
+        const grouped: Record<string, DocumentPage[]> = {};
+        await Promise.all(
+          runList.map(async (run) => {
+            grouped[run.id] = await fetchExtractionRunPages(documentId, run.id);
+          }),
+        );
+        setRunPages(grouped);
         setPages(await fetchDocumentPages(documentId));
-        setRuns(await fetchExtractionRuns(documentId));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Extraction failed.");
       } finally {
@@ -136,8 +146,24 @@ export function DocumentUploadPanel({ projectId }: Props) {
 
   async function showHistory(documentId: string) {
       setSelectedDocument(documentId);
-      setPages(await fetchDocumentPages(documentId));
-      setRuns(await fetchExtractionRuns(documentId));
+      try {
+        const runList = await fetchExtractionRuns(documentId);
+        setRuns(runList);
+        const grouped: Record<string, DocumentPage[]> = {};
+        await Promise.all(
+          runList.map(async (run) => {
+            grouped[run.id] = await fetchExtractionRunPages(documentId, run.id);
+          }),
+        );
+        setRunPages(grouped);
+        setPages(await fetchDocumentPages(documentId));
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Unable to load extraction history.",
+        );
+      }
   }
 
   return (
@@ -197,14 +223,25 @@ export function DocumentUploadPanel({ projectId }: Props) {
         <div className="mt-6 border-t border-[#d8e3df] pt-5">
           <h3 className="font-semibold text-[#12372a]">Extraction preview and history</h3>
           {runs.map((run) => (
-            <p key={run.id} className="mt-2 text-xs text-[#517166]">
-              {run.status} · {run.extraction_method} {run.method_version} · {run.trigger_type}
-            </p>
+            <div key={run.id} className="mt-4 rounded-lg border border-[#d8e3df] p-3">
+              <p className="text-xs text-[#517166]">
+                {run.status} · {run.extraction_method} {run.method_version} · {run.trigger_type}
+              </p>
+              {(runPages[run.id] ?? []).map((page) => (
+                <div key={page.id} className="mt-3 rounded-lg bg-[#f4f8f6] p-3">
+                  <p className="text-xs font-semibold text-[#517166]">
+                    Page {page.page_number} · {page.source_section ?? "source"} {page.source_section_index ?? ""}
+                  </p>
+                  <pre className="mt-2 whitespace-pre-wrap text-sm text-[#12372a]">{page.extracted_text || "(empty)"}</pre>
+                  {page.extraction_warning && <p className="mt-2 text-xs text-[#9a3f28]">{page.extraction_warning}</p>}
+                </div>
+              ))}
+            </div>
           ))}
-          {pages.map((page) => (
+          {runs.length === 0 && pages.map((page) => (
             <div key={page.id} className="mt-3 rounded-lg bg-[#f4f8f6] p-3">
               <p className="text-xs font-semibold text-[#517166]">
-                Page {page.page_number} · {page.source_section ?? "source"} {page.source_section_index ?? ""}
+                Legacy page {page.page_number} · {page.source_section ?? "source"} {page.source_section_index ?? ""}
               </p>
               <pre className="mt-2 whitespace-pre-wrap text-sm text-[#12372a]">{page.extracted_text || "(empty)"}</pre>
               {page.extraction_warning && <p className="mt-2 text-xs text-[#9a3f28]">{page.extraction_warning}</p>}

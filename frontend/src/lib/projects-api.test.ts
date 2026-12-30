@@ -4,6 +4,7 @@ import {
   createProject,
   extractDocument,
   fetchProjectDocuments,
+  fetchExtractionRunPages,
   fetchProjects,
   uploadProjectDocument,
 } from "@/lib/api";
@@ -85,6 +86,19 @@ describe("project API client", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8000/api/v1/documents/document-id/extract?reextract=true",
       expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("fetches pages for a specific extraction run", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [{ id: "page-id", extraction_run_id: "run-id" }],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchExtractionRunPages("document-id", "run-id");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/documents/document-id/extraction-runs/run-id/pages",
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
     );
   });
 });

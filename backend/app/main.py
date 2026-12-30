@@ -11,13 +11,16 @@ from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
+from app.services.worker_registry import shutdown_all, startup_cleanup
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Configure application lifecycle resources."""
     configure_logging()
+    startup_cleanup()
     yield
+    shutdown_all()
 
 
 def create_app() -> FastAPI:

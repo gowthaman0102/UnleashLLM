@@ -44,6 +44,8 @@ class Document(UUIDMixin, TimestampMixin, Base):
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="uploaded", nullable=False)
     extraction_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extraction_error_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    public_extraction_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -86,7 +88,10 @@ class DocumentExtractionRun(UUIDMixin, TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    public_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     trigger_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    worker_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     document: Mapped["Document"] = relationship(back_populates="extraction_runs")
     pages: Mapped[list["DocumentPage"]] = relationship(back_populates="extraction_run")

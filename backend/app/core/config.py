@@ -59,6 +59,33 @@ class Settings(BaseSettings):
     extraction_timeout_seconds: int = Field(
         default=120, gt=0, validation_alias="EXTRACTION_TIMEOUT_SECONDS"
     )
+    extraction_stale_grace_seconds: int = Field(
+        default=60,
+        gt=0,
+        validation_alias="EXTRACTION_STALE_GRACE_SECONDS",
+    )
+    extraction_temp_dir: str = Field(
+        default="storage/extraction-temp",
+        validation_alias="EXTRACTION_TEMP_DIR",
+    )
+    max_docx_entries: int = Field(
+        default=1000, gt=0, validation_alias="MAX_DOCX_ENTRIES"
+    )
+    max_docx_uncompressed_bytes: int = Field(
+        default=100000000,
+        gt=0,
+        validation_alias="MAX_DOCX_UNCOMPRESSED_BYTES",
+    )
+    max_docx_entry_uncompressed_bytes: int = Field(
+        default=25000000,
+        gt=0,
+        validation_alias="MAX_DOCX_ENTRY_UNCOMPRESSED_BYTES",
+    )
+    max_docx_compression_ratio: float = Field(
+        default=100.0,
+        gt=0,
+        validation_alias="MAX_DOCX_COMPRESSION_RATIO",
+    )
 
     @field_validator("cors_origins", mode="before")
     @classmethod

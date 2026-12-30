@@ -76,6 +76,7 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Approved Stage 3 decisions: PyMuPDF PDF page extraction, UTF-8/UTF-8-sig TXT form-feed splitting, python-docx paragraphs/tables one logical page, scanned PDF OCR unavailable warning.
 - Approved Stage 4 decisions: synchronous processing, explicit statuses uploaded/processing/processed/processed_with_warning/failed, duplicate uploads permitted.
 - Stage 3 implementation approved: synchronous PDF/TXT/DOCX extraction, extraction-run history, page-level provenance, retry, duplicate prevention, explicit re-extraction, frontend extraction controls/preview, and actual HTTP integration.
+- Stage 3 corrections approved: genuine timeout process isolation, worker/supervisor verification, stale recovery, DOCX resource preflight, paragraph/table provenance, public error sanitization and migration 0004 safe downgrade.
 
 ## Phase 4 — LLM Integration
 - Integrate Ollama and Qwen3.

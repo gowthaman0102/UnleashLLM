@@ -238,6 +238,16 @@
 - **Remaining issues:** Documentation synchronization commit/push and final local/remote hash/clean-tree verification remain.
 - **Next planned task:** Inspect diff, stage intended files, commit/push Stage 3, verify remote hashes and clean tree, and stop before Stage 4.
 
+## 2026-12-30 16:55 IST — Stage 3 — Correction Implementation
+
+- **Task objective:** Correct Stage 3 process lifecycle, stale recovery, extraction provenance, DOCX resource protection, public errors, migration downgrade safety and frontend history.
+- **Files created:** `backend/app/services/extraction_process_manager.py`, `backend/app/services/extraction_worker.py`, `backend/app/services/worker_registry.py`, `backend/app/services/docx_package_service.py`, `backend/alembic/versions/20261230_0005_stage3_public_error.py`, lifecycle/stale tests.
+- **Files modified:** Extraction service/model/schema/API/config, upload validation, frontend panel/types/API/tests, environment and documentation.
+- **Features implemented:** Genuine process timeout, Windows Job Object/process verification, stale-run recovery, concurrent race handling, DOCX ZIP/XML preflight, paragraph/table provenance, public error fields, safe 0004 downgrade, run-grouped frontend preview.
+- **Tests performed:** Full backend pytest, focused process/lifecycle tests, frontend Vitest, Ruff, compileall, ESLint/build, actual HTTP/PostgreSQL verification, migration downgrade refusal/restoration.
+- **Remaining issues:** Final commit/push and synchronization verification remain.
+- **Next planned task:** Complete final diff review, commit/push, verify remote hashes and clean tree.
+
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
 
 - **Task objective:** Verify the expected starting commit, clean main branch, local/remote synchronization, ignored .env, PostgreSQL counts, and Alembic current before Stage 1.

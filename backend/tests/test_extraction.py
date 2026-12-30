@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import fitz
 from docx import Document
@@ -43,6 +44,56 @@ def docx_bytes() -> bytes:
     output = BytesIO()
     document.save(output)
     return output.getvalue()
+
+
+def corrupt_pdf_bytes() -> bytes:
+    return b"%PDF-1.7\nbroken"
+
+
+def encrypted_pdf_bytes() -> bytes:
+    path = Path("stage3_encrypted.pdf")
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "encrypted")
+    document.save(
+        str(path),
+        encryption=fitz.PDF_ENCRYPT_AES_256,
+        owner_pw="owner",
+        user_pw="secret",
+    )
+    document.close()
+    content = path.read_bytes()
+    path.unlink()
+    return content
+
+
+def image_only_pdf_bytes() -> bytes:
+    path = Path("stage3_image_only.pdf")
+    document = fitz.open()
+    document.new_page()
+    document.save(str(path))
+    document.close()
+    content = path.read_bytes()
+    path.unlink()
+    return content
+
+
+def malformed_docx_bytes() -> bytes:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        )
+        archive.writestr(
+            "word/document.xml",
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>',
+        )
+        archive.writestr(
+            "word/_rels/document.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://example.invalid/target" Target="../missing.xml"/></Relationships>',
+        )
+    return buffer.getvalue()
 
 
 def test_pdf_txt_docx_extraction_and_history(tmp_path: Path, monkeypatch) -> None:
@@ -92,6 +143,105 @@ def test_pdf_txt_docx_extraction_and_history(tmp_path: Path, monkeypatch) -> Non
                 assert all(page.extraction_timestamp for page in pages)
             assert len(list(tmp_path.iterdir())) == 3
         finally:
+            delete_project(db, project.id)
+            for path in tmp_path.iterdir():
+                path.unlink()
+
+
+def test_malformed_encrypted_and_image_only_pdf_failures(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    cases = [
+        ("malformed.pdf", corrupt_pdf_bytes(), "application/pdf"),
+        ("encrypted.pdf", encrypted_pdf_bytes(), "application/pdf"),
+        ("image.pdf", image_only_pdf_bytes(), "application/pdf"),
+    ]
+    with SessionLocal() as db:
+        project = create_project(
+            db,
+            ProjectCreate(
+                name="PDF edge extraction",
+                project_type="Synthetic",
+                proponent="Synthetic",
+                location="Synthetic",
+            ),
+        )
+        try:
+            for name, content, mime in cases:
+                document = upload_document(
+                    db,
+                    project.id,
+                    upload_file(name, content, mime),
+                    content,
+                )
+                if name == "image.pdf":
+                    run = extract_document(db, document.id)
+                    assert run.status in {"processed", "processed_with_warning"}
+                else:
+                    try:
+                        extract_document(db, document.id)
+                    except HTTPException as exc:
+                        assert exc.status_code == 422
+                    else:
+                        raise AssertionError("malformed/encrypted PDF should fail")
+                    db.refresh(document)
+                    assert document.status == "failed"
+        finally:
+            delete_project(db, project.id)
+            for path in tmp_path.iterdir():
+                path.unlink()
+
+
+def test_malformed_docx_and_resource_limit(tmp_path: Path, monkeypatch) -> None:
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    with SessionLocal() as db:
+        project = create_project(
+            db,
+            ProjectCreate(
+                name="DOCX edge extraction",
+                project_type="Synthetic",
+                proponent="Synthetic",
+                location="Synthetic",
+            ),
+        )
+        try:
+            corrupt = upload_document(
+                db,
+                project.id,
+                upload_file(
+                    "corrupt.docx",
+                    malformed_docx_bytes(),
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ),
+                malformed_docx_bytes(),
+            )
+            try:
+                extract_document(db, corrupt.id)
+            except HTTPException as exc:
+                assert exc.status_code == 422
+            else:
+                raise AssertionError("malformed DOCX should fail")
+
+            document = upload_document(
+                db,
+                project.id,
+                upload_file("limited.txt", b"a" * 100, "text/plain"),
+                b"a" * 100,
+            )
+            monkeypatch.setattr(settings, "max_total_text_chars", 10)
+            try:
+                extract_document(db, document.id)
+            except HTTPException as exc:
+                assert exc.status_code == 422
+            else:
+                raise AssertionError("TXT resource limit should fail")
+        finally:
+            monkeypatch.setattr(settings, "max_total_text_chars", 5000000)
             delete_project(db, project.id)
             for path in tmp_path.iterdir():
                 path.unlink()

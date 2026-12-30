@@ -5,6 +5,7 @@ import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import {
   extractDocument,
   fetchDocumentPages,
+  fetchExtractionRunPages,
   fetchExtractionRuns,
   fetchProjectDocuments,
   uploadProjectDocument,
@@ -15,6 +16,7 @@ vi.mock("@/lib/api", () => ({
   uploadProjectDocument: vi.fn(),
   extractDocument: vi.fn(),
   fetchDocumentPages: vi.fn(),
+  fetchExtractionRunPages: vi.fn(),
   fetchExtractionRuns: vi.fn(),
 }));
 
@@ -22,6 +24,7 @@ const mockedFetch = vi.mocked(fetchProjectDocuments);
 const mockedUpload = vi.mocked(uploadProjectDocument);
 const mockedExtract = vi.mocked(extractDocument);
 const mockedPages = vi.mocked(fetchDocumentPages);
+const mockedRunPages = vi.mocked(fetchExtractionRunPages);
 const mockedRuns = vi.mocked(fetchExtractionRuns);
 
 beforeEach(() => {
@@ -29,8 +32,10 @@ beforeEach(() => {
   mockedUpload.mockReset();
   mockedExtract.mockReset();
   mockedPages.mockReset();
+  mockedRunPages.mockReset();
   mockedRuns.mockReset();
   mockedFetch.mockResolvedValue([]);
+  mockedRunPages.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -132,10 +137,105 @@ describe("DocumentUploadPanel", () => {
     }]);
     mockedExtract.mockResolvedValue({ id: "run-id", document_id: "doc-id", status: "processed", extraction_method: "txt", method_version: "utf8-1", started_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:00Z", error: null, trigger_type: "manual", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
     mockedPages.mockResolvedValue([{ id: "page-id", document_id: "doc-id", extraction_run_id: "run-id", page_number: 1, extracted_text: "தமிழ் text", extraction_method: "txt", extraction_warning: null, source_section: "form_feed_page", source_section_index: 1, extraction_timestamp: "2026-01-01T00:00:00Z", extraction_method_version: "utf8-1", created_at: "2026-01-01T00:00:00Z" }]);
+    mockedRunPages.mockResolvedValue([{ id: "page-id", document_id: "doc-id", extraction_run_id: "run-id", page_number: 1, extracted_text: "தமிழ் text", extraction_method: "txt", extraction_warning: null, source_section: "form_feed_page", source_section_index: 1, extraction_timestamp: "2026-01-01T00:00:00Z", extraction_method_version: "utf8-1", created_at: "2026-01-01T00:00:00Z" }]);
     mockedRuns.mockResolvedValue([{ id: "run-id", document_id: "doc-id", status: "processed", extraction_method: "txt", method_version: "utf8-1", started_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:00Z", error: null, trigger_type: "manual", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }]);
     render(<DocumentUploadPanel projectId="project-id" />);
     fireEvent.click(await screen.findByRole("button", { name: "Extract text" }));
     expect(await screen.findByText("Extraction complete.")).toBeVisible();
     expect(screen.getByText("தமிழ் text")).toBeVisible();
+  });
+
+  it("shows processing and warning states", async () => {
+    mockedFetch.mockResolvedValue([
+      {
+        id: "processing-id",
+        project_id: "project-id",
+        filename: "processing.pdf",
+        mime_type: "application/pdf",
+        size_bytes: 100,
+        sha256: "hash",
+        status: "processing",
+        extraction_error: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    render(<DocumentUploadPanel projectId="project-id" />);
+    expect(await screen.findByText(/processing/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Extract text" })).toBeDisabled();
+  });
+
+  it("shows failure and retry action", async () => {
+    mockedFetch.mockResolvedValue([
+      {
+        id: "failed-id",
+        project_id: "project-id",
+        filename: "failed.pdf",
+        mime_type: "application/pdf",
+        size_bytes: 100,
+        sha256: "hash",
+        status: "failed",
+        extraction_error: "Extraction failed.",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    render(<DocumentUploadPanel projectId="project-id" />);
+    expect(await screen.findByRole("button", { name: "Retry extraction" })).toBeEnabled();
+  });
+
+  it("shows processed-with-warning status", async () => {
+    mockedFetch.mockResolvedValue([
+      {
+        id: "warning-id",
+        project_id: "project-id",
+        filename: "scanned.pdf",
+        mime_type: "application/pdf",
+        size_bytes: 100,
+        sha256: "hash",
+        status: "processed_with_warning",
+        extraction_error: "OCR unavailable for image-only PDF page.",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    render(<DocumentUploadPanel projectId="project-id" />);
+    expect(await screen.findByText(/processed_with_warning/)).toBeVisible();
+  });
+
+  it("offers re-extraction and run history", async () => {
+    mockedFetch.mockResolvedValue([
+      {
+        id: "processed-id",
+        project_id: "project-id",
+        filename: "processed.txt",
+        mime_type: "text/plain",
+        size_bytes: 100,
+        sha256: "hash",
+        status: "processed",
+        extraction_error: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    mockedRuns.mockResolvedValue([
+      {
+        id: "run-id",
+        document_id: "processed-id",
+        status: "processed",
+        extraction_method: "txt",
+        method_version: "utf8-1",
+        started_at: "2026-01-01T00:00:00Z",
+        completed_at: "2026-01-01T00:00:00Z",
+        error: null,
+        trigger_type: "explicit_reextract",
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    render(<DocumentUploadPanel projectId="project-id" />);
+    expect(await screen.findByRole("button", { name: "Re-extract" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Preview/history" }));
+    expect(await screen.findByText(/processed · txt utf8-1 · explicit_reextract/)).toBeVisible();
   });
 });

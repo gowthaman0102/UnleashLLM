@@ -16,6 +16,8 @@ PostgreSQL
 Document processing
    -> PDF/TXT/DOCX extraction
    -> Extraction runs and page provenance
+   -> Supervised worker process and timeout containment
+   -> Stale-run recovery and atomic run transitions
    -> Optional OCR service boundary
    -> Page/source tracking
 

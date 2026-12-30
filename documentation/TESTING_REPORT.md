@@ -184,6 +184,20 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Actual HTTP project delete: 204.
 - Alembic current: `20261230_0004 (head)`.
 
+## Phase 3 Stage 3 correction results
+
+- Backend pytest: correction lifecycle/extraction suite passed.
+- Frontend Vitest: 26 passed.
+- Backend pytest: 35 passed.
+- Windows process lifecycle tests verified timeout cleanup and active-worker startup protection.
+- Stale-run recovery tests verified stopped-worker recovery and retry.
+- Late-result test verified recovered runs cannot be overwritten.
+- DOCX malformed/resource tests added.
+- Migration 0005 applied as `20261230_0005 (head)`.
+- Migration 0005 downgrade to 0004 restored later.
+- Migration 0004 downgrade with duplicate re-extraction page history was refused; Alembic remained at 0004 and schema was unchanged.
+- Duplicate synthetic page history was cleaned after verification.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

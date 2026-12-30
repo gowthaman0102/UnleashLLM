@@ -142,6 +142,12 @@ EXTRACTION_TIMEOUT_SECONDS=120
 
 Image-only PDF pages receive an OCR-unavailable warning. OCR is not performed. Encrypted, malformed, unsupported, or corrupted documents fail safely. Extraction runs retain history and successful runs remain available after explicit re-extraction.
 
+### Stage 3 correction limits
+
+Extraction uses a supervised child process with genuine timeout termination. Windows uses a verified Job Object lifecycle and process-start-time registry. Linux process groups are supported; macOS process containment is not currently verified. Hard power loss cannot guarantee cleanup. Startup cleanup protects registry entries whose worker or supervisor is still alive.
+
+DOCX paragraph/table blocks retain paragraph/table source references. DOCX ZIP/XML preflight limits entries, decompressed sizes, compression ratios, DTD/entity declarations, duplicate entries and embedded executable/active content. These preflight checks do not control python-docx's internal XML parser.
+
 ## Safety and data labeling
 
 Synthetic demonstration records must be explicitly labeled as synthetic. The application must never present synthetic records as actual government records or real environmental findings.

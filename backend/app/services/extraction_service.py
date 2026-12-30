@@ -1,18 +1,22 @@
 """Synchronous document extraction orchestration."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
-import fitz
-from docx import Document as DocxDocument
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import ROOT_DIR, settings
 from app.models.document import Document, DocumentExtractionRun, DocumentPage
+from app.services.extraction_process_manager import run_extraction_process
+from app.services.worker_registry import (
+    process_is_alive,
+    read_registry,
+)
 
 METHOD_VERSIONS = {
     "pdf": "pymupdf-1.26.7",
@@ -43,125 +47,6 @@ def _hash_matches(path: Path, expected: str) -> bool:
     return sha256(path.read_bytes()).hexdigest() == expected
 
 
-def _limit_text(text: str) -> tuple[str, bool]:
-    if len(text) > settings.max_text_per_page_chars:
-        return text[: settings.max_text_per_page_chars], True
-    return text, False
-
-
-def _extract_pdf(path: Path) -> tuple[list[dict], bool, str | None]:
-    pages = []
-    warning = None
-    with fitz.open(path) as pdf:
-        if pdf.needs_pass:
-            raise ValueError("Encrypted PDF requires a password.")
-        if pdf.page_count > settings.max_extraction_pages:
-            raise ValueError("PDF exceeds maximum page limit.")
-        total = 0
-        for index in range(pdf.page_count):
-            page = pdf[index]
-            text = page.get_text("text")
-            if not text.strip() and page.get_images(full=True):
-                warning = "OCR unavailable for image-only PDF page."
-            text, truncated = _limit_text(text)
-            total += len(text)
-            if total > settings.max_total_text_chars:
-                raise ValueError("PDF exceeds maximum total text limit.")
-            pages.append(
-                {
-                    "page_number": index + 1,
-                    "text": text,
-                    "section": "page",
-                    "section_index": index + 1,
-                    "warning": "OCR unavailable for image-only PDF page."
-                    if not text.strip() and page.get_images(full=True)
-                    else ("Text truncated by configured limit." if truncated else None),
-                }
-            )
-    if not pages:
-        warning = "Empty PDF."
-    return pages, warning is not None, warning
-
-
-def _extract_txt(path: Path) -> tuple[list[dict], bool, str | None]:
-    raw = path.read_bytes()
-    text = raw.decode("utf-8-sig")
-    segments = text.split("\f")
-    pages = []
-    total = 0
-    for index, segment in enumerate(segments, start=1):
-        segment, truncated = _limit_text(segment)
-        total += len(segment)
-        if total > settings.max_total_text_chars:
-            raise ValueError("TXT exceeds maximum total text limit.")
-        pages.append(
-            {
-                "page_number": index,
-                "text": segment,
-                "section": "form_feed_page",
-                "section_index": index,
-                "warning": "Text truncated by configured limit." if truncated else None,
-            }
-        )
-    if not text:
-        return (
-            [
-                {
-                    "page_number": 1,
-                    "text": "",
-                    "section": "form_feed_page",
-                    "section_index": 1,
-                    "warning": "Empty TXT document.",
-                }
-            ],
-            True,
-            "Empty TXT document.",
-        )
-    return pages, any(p["warning"] for p in pages), None
-
-
-def _extract_docx(path: Path) -> tuple[list[dict], bool, str | None]:
-    document = DocxDocument(path)
-    blocks = []
-    paragraph_index = table_index = 0
-    body = document.element.body
-    for child in body.iterchildren():
-        tag = child.tag.rsplit("}", 1)[-1]
-        if tag == "p":
-            paragraph_index += 1
-            paragraph = next((p for p in document.paragraphs if p._p is child), None)
-            if paragraph:
-                blocks.append((paragraph.text, "paragraph", paragraph_index))
-        elif tag == "tbl":
-            table_index += 1
-            table = next((t for t in document.tables if t._tbl is child), None)
-            if table:
-                rows = []
-                for row_index, row in enumerate(table.rows, start=1):
-                    rows.append(" | ".join(cell.text for cell in row.cells))
-                blocks.append(("\n".join(rows), "table", table_index))
-    text = "\n".join(value for value, _, _ in blocks)
-    text, truncated = _limit_text(text)
-    if len(text) > settings.max_total_text_chars:
-        raise ValueError("DOCX exceeds maximum total text limit.")
-    warning = "Text truncated by configured limit." if truncated else None
-    if not text.strip():
-        warning = "Empty DOCX document."
-    return (
-        [
-            {
-                "page_number": 1,
-                "text": text,
-                "section": "document",
-                "section_index": 1,
-                "warning": warning,
-            }
-        ],
-        warning is not None,
-        warning,
-    )
-
-
 def extract_document(
     db: Session, document_id: UUID, trigger_type: str = "manual"
 ) -> DocumentExtractionRun:
@@ -169,12 +54,48 @@ def extract_document(
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     active = db.execute(
-        select(DocumentExtractionRun).where(
+        select(DocumentExtractionRun)
+        .where(
             DocumentExtractionRun.document_id == document_id,
             DocumentExtractionRun.status == "processing",
         )
+        .with_for_update()
     ).scalar_one_or_none()
     if active:
+        registry = (
+            read_registry(active.id, active.worker_token)
+            if active.worker_token
+            else None
+        )
+        threshold = datetime.now(UTC) - timedelta(
+            seconds=settings.extraction_timeout_seconds
+            + settings.extraction_stale_grace_seconds
+        )
+        if (
+            active.started_at <= threshold
+            and registry
+            and registry.get("pid")
+            and registry.get("process_start_time")
+            and registry.get("supervisor_pid")
+            and registry.get("supervisor_start_time")
+            and not process_is_alive(
+                int(registry["pid"]), str(registry["process_start_time"])
+            )
+            and not process_is_alive(
+                int(registry["supervisor_pid"]),
+                str(registry["supervisor_start_time"]),
+            )
+        ):
+            active.status = "failed"
+            active.completed_at = datetime.now(UTC)
+            active.error = "Abandoned extraction worker stopped; run recovered."
+            document.status = "failed"
+            document.extraction_error = "Abandoned extraction run recovered."
+            db.commit()
+            raise HTTPException(
+                status_code=409,
+                detail="Abandoned extraction run recovered. Retry extraction.",
+            )
         raise HTTPException(status_code=409, detail="Extraction already in progress.")
     latest = db.execute(
         select(DocumentExtractionRun)
@@ -197,6 +118,7 @@ def extract_document(
     path = _safe_path(document)
     if not _hash_matches(path, document.sha256):
         raise HTTPException(status_code=409, detail="Stored file SHA-256 mismatch.")
+    worker_token = uuid4().hex
     run = DocumentExtractionRun(
         document_id=document_id,
         status="processing",
@@ -204,19 +126,47 @@ def extract_document(
         method_version=METHOD_VERSIONS[ext[1:]],
         started_at=datetime.now(UTC),
         trigger_type=trigger_type,
+        worker_token=worker_token,
     )
     document.status = "processing"
     document.extraction_error = None
     db.add(run)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint == "uq_document_extraction_one_processing":
+            raise HTTPException(
+                status_code=409, detail="Extraction already in progress."
+            ) from exc
+        raise
     db.refresh(run)
     try:
-        if ext == ".pdf":
-            pages, warning, warning_text = _extract_pdf(path)
-        elif ext == ".txt":
-            pages, warning, warning_text = _extract_txt(path)
-        else:
-            pages, warning, warning_text = _extract_docx(path)
+        result = run_extraction_process(
+            run.id,
+            worker_token,
+            {
+                "run_id": str(run.id),
+                "worker_token": worker_token,
+                "extension": ext,
+                "storage_path": str(path),
+                "parent_pid": 0,
+                "timeout_seconds": settings.extraction_timeout_seconds,
+                "extraction_temp_dir": str(settings.extraction_temp_dir),
+                "resource_limits": {
+                    "max_extraction_pages": settings.max_extraction_pages,
+                    "max_text_per_page_chars": settings.max_text_per_page_chars,
+                    "max_total_text_chars": settings.max_total_text_chars,
+                },
+            },
+        )
+        if result.get("status") != "ok":
+            raise RuntimeError(result.get("error", "Extraction worker failed."))
+        pages = result["pages"]
+        warnings = result["warnings"]
+        warning = bool(warnings)
+        warning_text = warnings[-1] if warnings else None
         for page in pages:
             db.add(
                 DocumentPage(
@@ -232,9 +182,24 @@ def extract_document(
                     extraction_method_version=METHOD_VERSIONS[ext[1:]],
                 )
             )
-        run.status = "processed_with_warning" if warning else "processed"
-        run.completed_at = datetime.now(UTC)
-        document.status = run.status
+        result_status = "processed_with_warning" if warning else "processed"
+        transitioned = db.execute(
+            update(DocumentExtractionRun)
+            .where(
+                DocumentExtractionRun.id == run.id,
+                DocumentExtractionRun.status == "processing",
+            )
+            .values(
+                status=result_status,
+                completed_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
+            )
+        )
+        if transitioned.rowcount != 1:
+            db.rollback()
+            return db.get(DocumentExtractionRun, run.id)
+        run.status = result_status
+        document.status = result_status
         document.extraction_error = warning_text
         db.commit()
         db.refresh(run)
@@ -243,12 +208,43 @@ def extract_document(
         db.rollback()
         run = db.get(DocumentExtractionRun, run.id)
         document = db.get(Document, document_id)
-        run.status = "failed"
-        run.completed_at = datetime.now(UTC)
-        run.error = str(exc)[:4000]
-        document.status = "failed"
-        document.extraction_error = str(exc)[:4000]
+        error_code = (
+            "EXTRACTION_TIMEOUT"
+            if "timeout" in str(exc).lower()
+            else "EXTRACTION_FAILED"
+        )
+        public_error = (
+            "Extraction timed out."
+            if error_code == "EXTRACTION_TIMEOUT"
+            else "Extraction failed."
+        )
+        failed = db.execute(
+            update(DocumentExtractionRun)
+            .where(
+                DocumentExtractionRun.id == run.id,
+                DocumentExtractionRun.status == "processing",
+            )
+            .values(
+                status="failed",
+                completed_at=datetime.now(UTC),
+                error=str(exc)[:4000],
+                error_code=error_code,
+                public_error=public_error,
+                updated_at=datetime.now(UTC),
+            )
+        )
+        if failed.rowcount == 1:
+            document.status = "failed"
+            document.extraction_error = str(exc)[:4000]
+            document.extraction_error_code = error_code
+            document.public_extraction_error = public_error
+        else:
+            document = db.get(Document, document_id)
         db.commit()
-        raise HTTPException(
-            status_code=422, detail=f"Extraction failed: {str(exc)[:300]}"
-        ) from exc
+        current = db.get(DocumentExtractionRun, run.id)
+        if current.status == "failed":
+            raise HTTPException(
+                status_code=422,
+                detail={"code": error_code, "message": public_error},
+            ) from exc
+        return current

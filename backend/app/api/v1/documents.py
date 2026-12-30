@@ -31,7 +31,7 @@ async def upload(
 ) -> DocumentResponse:
     """Upload and persist document metadata."""
     content = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
-    return DocumentResponse.model_validate(
+    return DocumentResponse.from_document(
         upload_document(db, project_id, file, content)
     )
 
@@ -46,7 +46,7 @@ def list_project_documents(
 ) -> list[DocumentResponse]:
     """List project documents."""
     return [
-        DocumentResponse.model_validate(document)
+        DocumentResponse.from_document(document)
         for document in list_documents(db, project_id)
     ]
 
@@ -57,7 +57,7 @@ def retrieve_document(
     db: Session = Depends(get_db),
 ) -> DocumentResponse:
     """Retrieve document metadata."""
-    return DocumentResponse.model_validate(get_document(db, document_id))
+    return DocumentResponse.from_document(get_document(db, document_id))
 
 
 @router.post("/documents/{document_id}/extract", response_model=ExtractionRunResponse)
@@ -69,7 +69,7 @@ def extract(
     run = extract_document(
         db, document_id, "explicit_reextract" if reextract else "manual"
     )
-    return ExtractionRunResponse.model_validate(run)
+    return ExtractionRunResponse.from_run(run)
 
 
 @router.get("/documents/{document_id}/pages", response_model=list[DocumentPageResponse])
@@ -100,7 +100,7 @@ def extraction_runs(
         .order_by(DocumentExtractionRun.created_at.desc())
         .all()
     )
-    return [ExtractionRunResponse.model_validate(row) for row in rows]
+    return [ExtractionRunResponse.from_run(row) for row in rows]
 
 
 @router.get(
