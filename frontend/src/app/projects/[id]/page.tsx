@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { DashboardShell } from "@/components/dashboard-shell";
+import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { deleteProject, fetchProject } from "@/lib/api";
@@ -92,12 +93,9 @@ function ProjectDetailContent() {
                 </p>
               </Card>
             </div>
-            <Card className="mt-5">
-              <h2 className="text-lg font-semibold text-[#12372a]">Documents</h2>
-              <p className="mt-3 text-sm text-[#517166]">
-                Document upload and processing will be available in Stage 2.
-              </p>
-            </Card>
+            <div className="mt-5">
+              <DocumentUploadPanel projectId={project.id} />
+            </div>
           </>
         )}
       </div>

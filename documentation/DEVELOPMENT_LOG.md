@@ -131,8 +131,8 @@
 - **Test results:** 9 tests passed in 4.41s. ESLint passed. Production build passed and generated `/` and `/dashboard`. Landing HTTP returned 200. Dashboard HTTP returned 200. CORS preflight returned 200 with `access-control-allow-origin: http://localhost:3000`. Backend live health returned 200. Backend database health returned 200 with `connection_tested:true` and `SELECT 1 succeeded`. OpenAPI returned 200. Production dependency audit returned 0 vulnerabilities. Full audit reported 5 dev-tool vulnerabilities in Vitest/jsdom/tinypool/parse5.
 - **Errors encountered:** create-next-app completed project generation and dependency installation but aborted after success with a RangeError maximum call stack size exceeded. The current-shell Next.js detached probe initially reset dashboard curl during a compile race. Full npm audit reported dev-tool vulnerabilities.
 - **How the errors were resolved:** Verified generated frontend files and ran a baseline build. The create-next-app stack overflow occurred after successful generation and did not require rerunning scaffolding. Restarted Next.js and reran dashboard probe; second probe returned 200. Dev-tool vulnerabilities remain documented because `npm audit fix --force` would introduce breaking jsdom changes and production audit is 0.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
+- **Git commit hash:** `c35d904603fdb8800f9cd7617c21eb499eada9c1`.
+- **Git push result:** Success. `origin/main` received `c35d904`.
 - **Remaining issues:** Commit/push and final local/remote hash/clean-tree verification are pending.
 - **Next planned task:** Stage intended Phase 2 files, review complete staged diff, commit, push to origin/main, verify GitHub remote hash, and confirm clean working tree.
 
@@ -170,6 +170,40 @@
 - **Remaining issues:** Commit/push this documentation synchronization and verify final local/remote/GitHub hashes.
 - **Next planned task:** Commit and push the documentation synchronization, verify final hashes and clean tree, and stop before Phase 3.
 
+## 2026-12-30 13:40 IST — Stage 2 — Preflight and Documentation Correction
+
+- **Task objective:** Verify the expected starting commit and correct known Stage 1 documentation synchronization inconsistencies before Stage 2 upload implementation.
+- **Files created:** None.
+- **Files modified:** `documentation/PROJECT_STATUS.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** No upload functionality. Recorded the expected starting commit and Stage 2 start.
+- **Dependencies installed or changed:** None.
+- **Commands executed:** `git status --short --branch`; `git branch --show-current`; `git rev-parse HEAD`; `git rev-parse refs/heads/main`; `git rev-parse refs/remotes/origin/main`; `git ls-remote --heads origin`; `git check-ignore -v .env`; `git ls-files --error-unmatch .env`; PostgreSQL current database/user/count queries; `alembic current`; upload settings/dependency probes.
+- **Tests performed:** Branch/commit synchronization, clean tree, .env ignore, PostgreSQL database/user/counts, Alembic revision, upload settings, and dependency availability.
+- **Test results:** Branch main, clean tree, HEAD/local main/origin/main/remote main all `a3d899794fccaad2029552d1e9bf837082cf1c0d`. `.env` is ignored/untracked. Database `terratrace_db`, user `terratrace`, projects=0, documents=0, document_pages=0. Alembic current `20261230_0001 (head)`. Upload settings absent. python-multipart/aiofiles/python-magic/filetype absent.
+- **Errors encountered:** None.
+- **How the errors were resolved:** No workaround needed.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Stage 2 implementation and verification remain.
+- **Next planned task:** Add upload settings, schemas, storage service, document API/service, tests, frontend upload interface, and actual HTTP verification.
+
+## 2026-12-30 14:40 IST — Stage 2 — Secure Document Uploads
+
+- **Task objective:** Implement secure PDF/TXT/DOCX upload, validation, local storage, SHA-256 metadata persistence, project association, API/UI integration, automated tests, actual HTTP verification, and Stage 2 documentation.
+- **Files created:** `backend/app/api/v1/documents.py`, `backend/app/schemas/document.py`, `backend/app/services/document_service.py`, `backend/app/services/storage_service.py`, `backend/tests/test_documents.py`, `backend/tests/test_upload_validation.py`, `frontend/src/components/document-upload-panel.tsx`, `frontend/src/components/document-upload-panel.test.tsx`, `frontend/src/types/document.ts`.
+- **Files modified:** `backend/app/api/v1/router.py`, `backend/app/core/config.py`, `backend/requirements.txt`, `frontend/src/app/projects/[id]/page.tsx`, `frontend/src/lib/api.ts`, `frontend/src/lib/projects-api.test.ts`, `frontend/.env.example`, `README.md`, `documentation/PROJECT_STATUS.md`, `documentation/TESTING_REPORT.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** Project-document upload/list/detail APIs, extension/MIME/signature/container/UTF-8/size validation, traversal rejection, bounded upload reads, UUID stored filenames, local storage outside public frontend, SHA-256, metadata persistence, project association, cleanup on DB/storage failure, frontend upload/list workflow, and upload tests.
+- **Dependencies installed or changed:** `python-multipart==0.0.20`.
+- **Commands executed:** Full pytest, Ruff lint/format, Python compileall, frontend Vitest/ESLint/build, Alembic current, detached actual HTTP upload verifier, PostgreSQL metadata/hash/file verification, cleanup, Git status/diff checks.
+- **Tests performed:** Backend upload validation/service/API/storage/database failure tests, full pytest, frontend component/API tests, full Vitest, lint/build, actual HTTP PDF/TXT/DOCX upload, unsupported/oversized rejection, CRUD/health/OpenAPI, PostgreSQL metadata/hash/file verification.
+- **Test results:** Backend 24 passed. Frontend 19 passed. Ruff lint/format passed. Python compilation passed. ESLint passed. Production build passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. List/detail 200. PostgreSQL 3 document rows. Independent SHA-256 matched all 3. Files existed outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete. Alembic current `20261230_0001 (head)`.
+- **Errors encountered:** Initial frontend test cleanup caused duplicate DOM elements. ESLint set-state-in-effect rejected synchronous load call. A detached HTTP verifier assertion compared PostgreSQL UUID to HTTP string directly.
+- **How the errors were resolved:** Added Testing Library cleanup after each test. Changed effect to direct async promise callbacks. Changed UUID comparison to `str(pid) == project_id`. The verifier reran and passed.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Commit/push, documentation synchronization commit, final local/remote hashes, and clean working tree remain.
+- **Next planned task:** Inspect full diff, stage intended files only, commit/push verified Stage 2 work, create documentation synchronization commit if needed, verify remote hashes and clean tree, and stop before Stage 3.
+
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
 
 - **Task objective:** Verify the expected starting commit, clean main branch, local/remote synchronization, ignored .env, PostgreSQL counts, and Alembic current before Stage 1.
@@ -199,7 +233,24 @@
 - **Test results:** Backend pytest 16 passed. Project persistence test 3 passed. Backend Ruff passed. Compileall passed. Frontend Vitest 11 passed. ESLint passed. Production build passed. Actual create 201, get 200, list count 1, patch 200, delete 204, missing get 404. Frontend `/projects`, `/projects/new`, `/projects/[id]` probes 200. Live health 200, database health 200, OpenAPI 200.
 - **Errors encountered:** Initial project API ASGITransport test hung. Frontend lint set-state-in-effect error. Dynamic route build export placement error.
 - **How the errors were resolved:** Replaced hanging ASGITransport test with direct SQLAlchemy service persistence test; actual API HTTP verified separately. Removed synchronous setLoading from effect and set loading in input handlers. Moved Suspense export default outside content functions.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
+- **Git commit hash:** `c35d904603fdb8800f9cd7617c21eb499eada9c1`.
+- **Git push result:** Success. `origin/main` received `c35d904`.
 - **Remaining issues:** Stage 1 commit/push and final local/remote/GitHub hash verification pending. Stage 2 not started.
 - **Next planned task:** Commit/push Stage 1, verify hashes, report Stage 1 results, and wait for approval before Stage 2.
+
+## 2026-12-30 13:35 IST — Stage 1 — Documentation Synchronization
+
+- **Task objective:** Record the accepted Stage 1 implementation commit and documentation synchronization commit.
+- **Files created:** None.
+- **Files modified:** `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** No application functionality. Recorded the Stage 1 implementation commit and final documentation synchronization commit.
+- **Dependencies installed or changed:** None.
+- **Commands executed:** `git rev-parse HEAD`; `git rev-parse refs/heads/main`; `git rev-parse refs/remotes/origin/main`; `git log`.
+- **Tests performed:** Commit/hash verification.
+- **Test results:** Stage 1 implementation commit `c35d904603fdb8800f9cd7617c21eb499eada9c1`. Documentation synchronization commit `a3d899794fccaad2029552d1e9bf837082cf1c0d`.
+- **Errors encountered:** None.
+- **How the errors were resolved:** No workaround needed.
+- **Git commit hash:** `a3d899794fccaad2029552d1e9bf837082cf1c0d`.
+- **Git push result:** Success. `origin/main` received the documentation synchronization commit.
+- **Remaining issues:** Stage 2 implementation and verification remain.
+- **Next planned task:** Begin Stage 2 secure document upload implementation.

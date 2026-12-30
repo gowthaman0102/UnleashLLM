@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createProject, fetchProjects } from "@/lib/api";
+import {
+  createProject,
+  fetchProjectDocuments,
+  fetchProjects,
+  uploadProjectDocument,
+} from "@/lib/api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,6 +45,35 @@ describe("project API client", () => {
           "Content-Type": "application/json",
         }),
       }),
+    );
+  });
+
+  it("uploads document with multipart form data", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: "document-id" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["hello"], "sample.txt", { type: "text/plain" });
+    await uploadProjectDocument("project-id", file);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "http://localhost:8000/api/v1/projects/project-id/documents",
+    );
+    expect(options.method).toBe("POST");
+    expect(options.body).toBeInstanceOf(FormData);
+  });
+
+  it("fetches project documents", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [{ id: "document-id" }],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchProjectDocuments("project-id");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/projects/project-id/documents",
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
     );
   });
 });

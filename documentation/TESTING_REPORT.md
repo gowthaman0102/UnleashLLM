@@ -123,6 +123,45 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - OpenAPI HTTP returned 200 and included project routes.
 - PostgreSQL project count after test cleanup: 0.
 
+## Phase 3 Stage 2 validation
+
+- Backend upload validation for PDF/TXT/DOCX extension, MIME, signatures/container structure, UTF-8 text, and size.
+- Valid PDF/TXT/DOCX upload persistence.
+- SHA-256, UUID stored filename, original filename metadata, project association, and database metadata.
+- Upload/list/detail API integration.
+- Missing project, unsupported extension, MIME spoofing, invalid signature, oversized upload, path traversal, storage failure, database failure, and file cleanup.
+- Temporary upload directories and test cleanup.
+- Frontend file selection, unsupported/oversized feedback, upload success/failure, document list rendering, and API client behavior.
+- Full backend pytest, Ruff lint, Ruff format check, Python compilation.
+- Full frontend Vitest, ESLint, and production build.
+- Actual HTTP PDF/TXT/DOCX upload, PostgreSQL metadata/files/hash verification, unsupported/oversized rejection, existing CRUD/health, and OpenAPI document routes.
+
+## Phase 3 Stage 2 results
+
+- Backend pytest: 24 passed in 2.13s.
+- Frontend Vitest: 19 passed in 4.80s across 7 test files.
+- Ruff lint passed.
+- Ruff format check passed; 47 files already formatted.
+- Python compilation passed.
+- Frontend ESLint passed.
+- Frontend production build passed.
+- Actual HTTP create project returned 201.
+- Actual HTTP PDF/TXT/DOCX uploads returned 201.
+- Unsupported EXE upload returned 422.
+- Oversized 26 MB PDF upload returned 413.
+- Project document list returned 200 with 3 documents.
+- Document detail returned 200.
+- PostgreSQL document rows: 3.
+- Database filename, project association, stored filename, MIME, size, SHA-256, status, and storage path verified.
+- Independent SHA-256 hashes matched all 3 database hashes.
+- Stored files existed and were outside `frontend/public`.
+- Project update/get/list returned 200; project delete returned 204.
+- Database document count after project delete: 0.
+- Temporary files and stored upload files were cleaned up.
+- Live health returned 200, database health returned 200, OpenAPI returned 200.
+- OpenAPI contained project-document upload/list and document-detail routes.
+- PostgreSQL TCP preflight from the current shell was denied by the sandbox, but the full pytest suite and actual HTTP verifier ran outside the sandbox with user approval and connected to `terratrace_db`.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

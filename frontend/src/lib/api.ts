@@ -8,6 +8,7 @@ import type {
   ProjectUpdate,
   ProjectStatus,
 } from "@/types/project";
+import type { ProjectDocument } from "@/types/document";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
@@ -83,4 +84,22 @@ export function updateProject(
 
 export async function deleteProject(id: string): Promise<void> {
   await apiRequest<void>(`/api/v1/projects/${id}`, { method: "DELETE" });
+}
+
+export function fetchProjectDocuments(projectId: string): Promise<ProjectDocument[]> {
+  return fetchJson<ProjectDocument[]>(
+    `/api/v1/projects/${projectId}/documents`,
+  );
+}
+
+export async function uploadProjectDocument(
+  projectId: string,
+  file: File,
+): Promise<ProjectDocument> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiRequest<ProjectDocument>(
+    `/api/v1/projects/${projectId}/documents`,
+    { method: "POST", body: form },
+  );
 }

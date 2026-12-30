@@ -8,7 +8,7 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 2 — Frontend foundation is complete. The Next.js/TypeScript/Tailwind frontend is connected to the FastAPI health endpoints.
+Phase 3 Stage 2 — Secure document uploads is in progress. Project management remains complete.
 
 ## Planned architecture
 
@@ -104,6 +104,28 @@ The landing page is `/`, and the dashboard shell is `/dashboard`.
 The current local prototype supports project create/list/detail/update/delete through FastAPI and PostgreSQL. Project list supports basic search and status filtering.
 
 Authentication is not implemented in this phase. The current system is a single-user local prototype and is not safe for public deployment.
+
+### Phase 3 Stage 2 document uploads
+
+The upload API accepts PDF, TXT, and DOCX files up to the configured maximum. The backend validates extension, MIME type, content signature/container structure, UTF-8 TXT text, and size. Uploaded files are stored outside the public frontend directory with UUID-based filenames, SHA-256 hashes, and metadata persistence in PostgreSQL.
+
+Upload configuration in root `.env`:
+
+```text
+UPLOAD_DIR=storage/uploads
+MAX_UPLOAD_MB=25
+ALLOWED_UPLOAD_EXTENSIONS=.pdf,.txt,.docx
+```
+
+`UPLOAD_DIR` may be absolute or relative to the repository root. Relative paths are resolved from the repository root. Keep upload storage outside `frontend/public`.
+
+Frontend upload configuration:
+
+```text
+NEXT_PUBLIC_MAX_UPLOAD_MB=25
+```
+
+The project detail page displays documents for that project and provides file selection/upload with supported-format, maximum-size, uploading, success, error, and refreshed-list states. Upload stores the file and metadata only; text extraction and processing are not started.
 
 ## Safety and data labeling
 

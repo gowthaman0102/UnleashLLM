@@ -8,6 +8,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+ROOT_DIR = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
@@ -40,6 +41,12 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3000"],
         validation_alias="BACKEND_CORS_ORIGINS",
     )
+    upload_dir: str = Field(default="storage/uploads", validation_alias="UPLOAD_DIR")
+    max_upload_mb: int = Field(default=25, gt=0, validation_alias="MAX_UPLOAD_MB")
+    allowed_upload_extensions: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [".pdf", ".txt", ".docx"],
+        validation_alias="ALLOWED_UPLOAD_EXTENSIONS",
+    )
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -47,6 +54,22 @@ class Settings(BaseSettings):
         """Parse comma-separated CORS origins from environment configuration."""
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("allowed_upload_extensions", mode="before")
+    @classmethod
+    def parse_allowed_extensions(cls, value: object) -> object:
+        """Parse comma-separated upload extensions."""
+        if isinstance(value, str):
+            extensions = [
+                extension.strip().lower()
+                for extension in value.split(",")
+                if extension.strip()
+            ]
+            return [
+                extension if extension.startswith(".") else f".{extension}"
+                for extension in extensions
+            ]
         return value
 
 
