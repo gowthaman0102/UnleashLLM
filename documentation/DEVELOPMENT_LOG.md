@@ -216,8 +216,8 @@
 - **Test results:** Backend 25 passed. Ruff lint/format passed. Python compilation passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. PostgreSQL 3 rows. Independent SHA-256 matched all 3. Files outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete.
 - **Errors encountered:** Initial valid test fixture used an unnamespaced `<Types/>` root.
 - **How the errors were resolved:** Updated the valid test fixture to the real DOCX content-types namespace.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
+- **Git commit hash:** `2f6b0a4726195136513274c41de16229263962a2`.
+- **Git push result:** Success. `origin/main` received `2f6b0a4`.
 - **Remaining issues:** Commit/push follow-up and documentation synchronization remain.
 - **Next planned task:** Commit/push the DOCX validation follow-up, update the documentation synchronization commit hash, verify remote hashes and clean tree, and stop before Stage 3.
 
