@@ -30,9 +30,10 @@ const EXTENSIONS = ["pdf", "txt", "docx"];
 
 type Props = {
   projectId: string;
+  onDocumentsChanged?: () => void;
 };
 
-export function DocumentUploadPanel({ projectId }: Props) {
+export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,6 +112,7 @@ export function DocumentUploadPanel({ projectId }: Props) {
       setSuccess("Upload complete. Document status is uploaded.");
       setFile(null);
       await load();
+      onDocumentsChanged?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Upload failed.");
     } finally {
@@ -127,6 +129,7 @@ export function DocumentUploadPanel({ projectId }: Props) {
         setSuccess("Extraction complete.");
         setSelectedDocument(documentId);
         await load();
+        onDocumentsChanged?.();
         const runList = await fetchExtractionRuns(documentId);
         setRuns(runList);
         const grouped: Record<string, DocumentPage[]> = {};

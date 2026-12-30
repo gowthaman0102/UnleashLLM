@@ -44,9 +44,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <span className="rounded-lg px-4 py-3 text-white/55">
             Documents — Phase 3
           </span>
-          <span className="rounded-lg px-4 py-3 text-white/55">
-            Commitments — Phase 4
-          </span>
+          <Link
+            href="/commitments"
+            className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
+          >
+            Commitments
+          </Link>
         </nav>
       </aside>
       <div className="lg:pl-72">

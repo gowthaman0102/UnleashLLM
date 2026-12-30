@@ -13,6 +13,16 @@ import type {
   ExtractionRun,
   ProjectDocument,
 } from "@/types/document";
+import type {
+  Commitment,
+  CommitmentDetail,
+  CommitmentExtractionRun,
+  CommitmentFilterParams,
+  CommitmentReviewPayload,
+  CommitmentUpdatePayload,
+  LLMHealthResponse,
+  ProjectCommitmentSummary,
+} from "@/types/commitment";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
@@ -35,7 +45,32 @@ export async function apiRequest<T>(
     },
   });
   if (!response.ok) {
-    throw new Error(`API request failed with status ${response.status}`);
+    let message = `API request failed with status ${response.status}`;
+    if (typeof response.json === "function") {
+      try {
+        const body = (await response.json()) as {
+          error?: { message?: string };
+          detail?: string | { message?: string };
+        };
+        if (body?.error?.message) {
+          message = body.error.message;
+        } else if (typeof body?.detail === "string") {
+          message = body.detail;
+        } else if (
+          body?.detail &&
+          typeof body.detail === "object" &&
+          body.detail.message
+        ) {
+          message = body.detail.message;
+        }
+      } catch {
+        // Ignore parse failures on non-JSON error payloads
+      }
+    }
+    throw new Error(message);
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return (await response.json()) as T;
 }
@@ -136,5 +171,105 @@ export function fetchExtractionRunPages(
 ): Promise<DocumentPage[]> {
   return fetchJson<DocumentPage[]>(
     `/api/v1/documents/${documentId}/extraction-runs/${runId}/pages`,
+  );
+}
+
+export function fetchLlmHealth(): Promise<LLMHealthResponse> {
+  return fetchJson<LLMHealthResponse>("/api/v1/health/llm");
+}
+
+export function startCommitmentExtraction(
+  documentId: string,
+  reextract = false,
+): Promise<CommitmentExtractionRun> {
+  return apiRequest<CommitmentExtractionRun>(
+    `/api/v1/documents/${documentId}/commitments/extract${reextract ? "?reextract=true" : ""}`,
+    { method: "POST" },
+  );
+}
+
+export function fetchCommitmentExtractionRuns(
+  documentId: string,
+): Promise<CommitmentExtractionRun[]> {
+  return fetchJson<CommitmentExtractionRun[]>(
+    `/api/v1/documents/${documentId}/commitment-extraction-runs`,
+  );
+}
+
+export function fetchCommitmentExtractionRun(
+  documentId: string,
+  runId: string,
+): Promise<CommitmentExtractionRun> {
+  return fetchJson<CommitmentExtractionRun>(
+    `/api/v1/documents/${documentId}/commitment-extraction-runs/${runId}`,
+  );
+}
+
+export function fetchDocumentCommitments(
+  documentId: string,
+): Promise<Commitment[]> {
+  return fetchJson<Commitment[]>(
+    `/api/v1/documents/${documentId}/commitments`,
+  );
+}
+
+export function fetchProjectCommitments(
+  projectId: string,
+  filters: CommitmentFilterParams = {},
+): Promise<Commitment[]> {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.review_status) params.set("review_status", filters.review_status);
+  if (filters.responsible_entity)
+    params.set("responsible_entity", filters.responsible_entity);
+  if (filters.location) params.set("location", filters.location);
+  if (filters.deadline_before)
+    params.set("deadline_before", filters.deadline_before);
+  if (filters.deadline_after) params.set("deadline_after", filters.deadline_after);
+  if (filters.document_id) params.set("document_id", filters.document_id);
+  if (filters.include_superseded) params.set("include_superseded", "true");
+  const query = params.toString();
+  return fetchJson<Commitment[]>(
+    `/api/v1/projects/${projectId}/commitments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function fetchProjectCommitmentSummary(
+  projectId: string,
+): Promise<ProjectCommitmentSummary> {
+  return fetchJson<ProjectCommitmentSummary>(
+    `/api/v1/projects/${projectId}/commitments/summary`,
+  );
+}
+
+export function fetchCommitmentDetail(
+  commitmentId: string,
+): Promise<CommitmentDetail> {
+  return fetchJson<CommitmentDetail>(`/api/v1/commitments/${commitmentId}`);
+}
+
+export function updateCommitment(
+  commitmentId: string,
+  data: CommitmentUpdatePayload,
+): Promise<CommitmentDetail> {
+  return apiRequest<CommitmentDetail>(`/api/v1/commitments/${commitmentId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function reviewCommitment(
+  commitmentId: string,
+  data: CommitmentReviewPayload,
+): Promise<CommitmentDetail> {
+  return apiRequest<CommitmentDetail>(
+    `/api/v1/commitments/${commitmentId}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
   );
 }

@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 
 import { DashboardShell } from "@/components/dashboard-shell";
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
+import { ProjectCommitmentsWorkspace } from "@/components/project-commitments-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { deleteProject, fetchProject } from "@/lib/api";
@@ -17,6 +18,7 @@ function ProjectDetailContent() {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [docsRefreshToken, setDocsRefreshToken] = useState(0);
 
   useEffect(() => {
     fetchProject(params.id)
@@ -94,7 +96,18 @@ function ProjectDetailContent() {
               </Card>
             </div>
             <div className="mt-5">
-              <DocumentUploadPanel projectId={project.id} />
+              <DocumentUploadPanel
+                projectId={project.id}
+                onDocumentsChanged={() =>
+                  setDocsRefreshToken((count) => count + 1)
+                }
+              />
+            </div>
+            <div className="mt-5">
+              <ProjectCommitmentsWorkspace
+                projectId={project.id}
+                documentsRefreshToken={docsRefreshToken}
+              />
             </div>
           </>
         )}
