@@ -107,6 +107,13 @@ class Evidence(UUIDMixin, TimestampMixin, Base):
         Index("ix_evidence_review_status", "review_status"),
         Index("ix_evidence_category", "category"),
         Index("ix_evidence_project_active", "project_id", "is_active"),
+        Index(
+            "ix_evidence_project_active_tier",
+            "project_id",
+            "is_active",
+            "evidence_tier",
+        ),
+        Index("ix_evidence_lat_lon", "latitude", "longitude"),
         CheckConstraint(
             "review_status IN ('pending_review','approved','rejected','needs_correction')",
             name="ck_evidence_review_status",
@@ -114,6 +121,18 @@ class Evidence(UUIDMixin, TimestampMixin, Base):
         CheckConstraint(
             "evidence_tier IN ('activity_reported','evidence_submitted','outcome_verified')",
             name="ck_evidence_tier",
+        ),
+        CheckConstraint(
+            "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)",
+            name="ck_evidence_latitude_range",
+        ),
+        CheckConstraint(
+            "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)",
+            name="ck_evidence_longitude_range",
+        ),
+        CheckConstraint(
+            "(latitude IS NULL AND longitude IS NULL) OR (latitude IS NOT NULL AND longitude IS NOT NULL)",
+            name="ck_evidence_coordinate_pair",
         ),
     )
 
@@ -170,6 +189,9 @@ class Evidence(UUIDMixin, TimestampMixin, Base):
     )
     evidence_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     location: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(9, 6), nullable=True)
+    spatial_precision: Mapped[str | None] = mapped_column(String(32), nullable=True)
     confidence: Mapped[Decimal | None] = mapped_column(Numeric(5, 4), nullable=True)
     ai_extraction_snapshot: Mapped[dict[str, object] | None] = mapped_column(
         JSONB, nullable=True

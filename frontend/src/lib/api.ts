@@ -1,4 +1,17 @@
 import type {
+  AnalyticsFilters,
+  PortfolioAnalyticsResponse,
+} from "@/types/analytics";
+import type {
+  EvidenceCoordinatesUpdate,
+  GeospatialMapFilters,
+  GeospatialMapResponse,
+  GeospatialSite,
+  GeospatialSiteCreate,
+  GeospatialSiteReviewRequest,
+  GeospatialSiteUpdate,
+} from "@/types/geospatial";
+import type {
   DatabaseHealthResponse,
   LiveHealthResponse,
 } from "@/types/health";
@@ -626,4 +639,99 @@ export function fetchProjectAccountabilityDashboard(
 
 export function fetchGlobalAccountabilitySummary(): Promise<GlobalAccountabilitySummary> {
   return fetchJson<GlobalAccountabilitySummary>("/api/v1/accountability/summary");
+}
+
+function buildQueryString(
+  params: Record<string, string | number | undefined | null>,
+): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      qs.set(key, String(value));
+    }
+  }
+  const encoded = qs.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+export function fetchPortfolioAnalytics(
+  filters: AnalyticsFilters = {},
+): Promise<PortfolioAnalyticsResponse> {
+  return fetchJson<PortfolioAnalyticsResponse>(
+    `/api/v1/analytics/overview${buildQueryString(filters)}`,
+  );
+}
+
+export function fetchProjectAnalytics(
+  projectId: string,
+  filters: Omit<AnalyticsFilters, "project_id"> = {},
+): Promise<PortfolioAnalyticsResponse> {
+  return fetchJson<PortfolioAnalyticsResponse>(
+    `/api/v1/analytics/projects/${projectId}${buildQueryString(filters)}`,
+  );
+}
+
+export function fetchGeospatialMap(
+  filters: GeospatialMapFilters = {},
+): Promise<GeospatialMapResponse> {
+  return fetchJson<GeospatialMapResponse>(
+    `/api/v1/geospatial/map${buildQueryString(filters)}`,
+  );
+}
+
+export function fetchProjectSites(projectId: string): Promise<GeospatialSite[]> {
+  return fetchJson<GeospatialSite[]>(`/api/v1/projects/${projectId}/sites`);
+}
+
+export function createGeospatialSite(
+  projectId: string,
+  data: GeospatialSiteCreate,
+): Promise<GeospatialSite> {
+  return apiRequest<GeospatialSite>(`/api/v1/projects/${projectId}/sites`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateGeospatialSite(
+  siteId: string,
+  data: GeospatialSiteUpdate,
+): Promise<GeospatialSite> {
+  return apiRequest<GeospatialSite>(`/api/v1/geospatial/sites/${siteId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function reviewGeospatialSite(
+  siteId: string,
+  data: GeospatialSiteReviewRequest,
+): Promise<GeospatialSite> {
+  return apiRequest<GeospatialSite>(
+    `/api/v1/geospatial/sites/${siteId}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export async function deleteGeospatialSite(siteId: string): Promise<void> {
+  await apiRequest<void>(`/api/v1/geospatial/sites/${siteId}`, {
+    method: "DELETE",
+  });
+}
+
+export function updateEvidenceCoordinates(
+  evidenceId: string,
+  data: EvidenceCoordinatesUpdate,
+): Promise<EvidenceItem> {
+  return apiRequest<EvidenceItem>(`/api/v1/evidence/${evidenceId}/coordinates`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
 }

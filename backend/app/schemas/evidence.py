@@ -167,6 +167,9 @@ class EvidenceResponse(BaseModel):
     reporting_period_label: str | None
     responsible_entity: str | None
     location: str | None
+    latitude: Decimal | None = None
+    longitude: Decimal | None = None
+    spatial_precision: str | None = None
     source_page: int | None
     source_reference: str | None
     source_quote: str | None
@@ -216,6 +219,9 @@ class EvidenceResponse(BaseModel):
             reporting_period_label=evidence.reporting_period_label,
             responsible_entity=evidence.responsible_entity,
             location=evidence.location,
+            latitude=getattr(evidence, "latitude", None),
+            longitude=getattr(evidence, "longitude", None),
+            spatial_precision=getattr(evidence, "spatial_precision", None),
             source_page=evidence.source_page,
             source_reference=evidence.source_reference,
             source_quote=evidence.source_quote,

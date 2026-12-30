@@ -88,6 +88,9 @@ export type EvidenceItem = {
   reporting_period_label: string | null;
   responsible_entity: string | null;
   location: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  spatial_precision?: string | null;
   source_page: number | null;
   source_reference: string | null;
   source_quote: string | null;

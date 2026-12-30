@@ -109,6 +109,12 @@ class Commitment(UUIDMixin, TimestampMixin, Base):
         Index("ix_commitments_category", "category"),
         Index("ix_commitments_run_id", "commitment_extraction_run_id"),
         Index("ix_commitments_project_active", "project_id", "is_active"),
+        Index(
+            "ix_commitments_project_active_category",
+            "project_id",
+            "is_active",
+            "category",
+        ),
         CheckConstraint(
             "review_status IN ('pending_review','approved','rejected','needs_correction')",
             name="ck_commitments_review_status",

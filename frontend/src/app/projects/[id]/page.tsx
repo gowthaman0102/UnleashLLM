@@ -9,6 +9,7 @@ import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import { ProjectCommitmentsWorkspace } from "@/components/project-commitments-workspace";
 import { ProjectEvidenceWorkspace } from "@/components/project-evidence-workspace";
 import { ProjectAccountabilityWorkspace } from "@/components/project-accountability-workspace";
+import { ProjectGeospatialPanel } from "@/components/project-geospatial-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { deleteProject, fetchProject } from "@/lib/api";
@@ -124,6 +125,13 @@ function ProjectDetailContent() {
               <ProjectAccountabilityWorkspace
                 projectId={project.id}
                 externalRefreshToken={docsRefreshToken}
+              />
+            </div>
+            <div className="mt-5">
+              <ProjectGeospatialPanel
+                projectId={project.id}
+                projectLatitude={project.latitude}
+                projectLongitude={project.longitude}
               />
             </div>
           </>

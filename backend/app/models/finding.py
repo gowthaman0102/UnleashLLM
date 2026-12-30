@@ -45,6 +45,12 @@ class Finding(UUIDMixin, TimestampMixin, Base):
         Index("ix_findings_evidence_id", "evidence_id"),
         Index("ix_findings_review_status", "review_status"),
         Index("ix_findings_discrepancy_status", "discrepancy_status"),
+        Index(
+            "ix_findings_project_active_status",
+            "project_id",
+            "is_active",
+            "discrepancy_status",
+        ),
         CheckConstraint(
             "review_status IN ('pending_review','approved','rejected','needs_correction')",
             name="ck_findings_review_status",

@@ -11,6 +11,7 @@ from app.models import (
     Evidence,
     EvidenceAssessment,
     Finding,
+    GeospatialSite,
     Project,
     Review,
     User,
@@ -27,6 +28,7 @@ def test_initial_model_tables_are_registered() -> None:
         "evidence",
         "evidence_assessments",
         "findings",
+        "geospatial_sites",
         "reviews",
         "audit_events",
     }
@@ -35,9 +37,14 @@ def test_initial_model_tables_are_registered() -> None:
 
 def test_project_relationships_are_defined() -> None:
     relationships = {rel.key for rel in inspect(Project).relationships}
-    assert {"created_by", "documents", "commitments", "evidence", "findings"}.issubset(
-        relationships
-    )
+    assert {
+        "created_by",
+        "documents",
+        "commitments",
+        "evidence",
+        "findings",
+        "geospatial_sites",
+    }.issubset(relationships)
 
 
 def test_core_model_primary_keys_and_timestamps() -> None:
@@ -50,6 +57,7 @@ def test_core_model_primary_keys_and_timestamps() -> None:
         Evidence,
         EvidenceAssessment,
         Finding,
+        GeospatialSite,
         Review,
         AuditEvent,
     ):

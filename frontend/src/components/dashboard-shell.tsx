@@ -41,9 +41,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
           >
             Projects
           </Link>
-          <span className="rounded-lg px-4 py-3 text-white/55">
-            Documents — Phase 3
-          </span>
           <Link
             href="/commitments"
             className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
@@ -61,6 +58,18 @@ export function DashboardShell({ children }: DashboardShellProps) {
             className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
           >
             Accountability
+          </Link>
+          <Link
+            href="/analytics"
+            className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
+          >
+            Analytics
+          </Link>
+          <Link
+            href="/geospatial"
+            className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
+          >
+            Geospatial
           </Link>
         </nav>
       </aside>

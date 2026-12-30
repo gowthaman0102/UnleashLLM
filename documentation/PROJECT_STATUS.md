@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 22:35 IST
+Last updated: 2026-12-30 23:05 IST
 
 ## Current phase
 
-Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and verified after security/correctness audit against PostgreSQL 18 (`20261230_0009 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+Phase 6 — Advanced Analytics and Geospatial Intelligence — complete and verified against PostgreSQL 18 (`20261230_0010 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
 
 ## Repository state
 
@@ -12,7 +12,7 @@ Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and veri
 - Git repository: local clone on `main`
 - Target remote: `https://github.com/gowthaman0102/UnleashLLM`
 - Current branch: `main`
-- Alembic revision: `20261230_0009 (head)`
+- Alembic revision: `20261230_0010 (head)`
 - Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
 - Phase 3 DOCX extraction repair: fixed `DTD_ENTITY` false positive on prose `"system"`/`"public"`, Windows supervisor exception preservation/error taxonomy, 64-bit Win32 `ctypes` `wintypes` signatures, Windows worker exit detection, relative `extraction_temp_dir` alignment, and temp cleanup ordering; verified live on existing project/DOCX and `qwen3:4b`.
 
@@ -107,14 +107,21 @@ Phase 5 — Evidence and Accountability (Stages 5.1–5.7) — complete and veri
 - Stage 5.1 (`20261230_0007`): Evidence document metadata (`document_role`, `document_date`, `reporting_period_start`, `reporting_period_end`, `description`), `PATCH /metadata`, `DELETE`, and `409 Conflict` lock enforcement when referenced by verified records or active jobs.
 - Stage 5.2 (`20261230_0008`): Bounded Qwen3 evidence extraction over `DocumentPage` rows, `evidence_tier` separation (`activity_reported`, `evidence_submitted`, `outcome_verified`), deterministic unit/date/period validation, immutable `ai_extraction_snapshot`, `EvidenceAssessment` endpoints, and Next.js `/evidence` hub.
 - Stages 5.3–5.6 (`20261230_0009`): `AccountabilityAnalysisRun` concurrency & stale recovery, M:N matching on approved commitments only, deterministic unit conversions & promise drift detection (`missed_deadline`, `delayed_implementation`, `missing_periodic_report`, `quantity_shortfall`, `contradictory_evidence`, `incomplete_evidence`, `unauthorized_amendment`, `amendment_variance`), authorized vs unverified `CommitmentAmendment` workflows, human review & reassessment (`?reassess=true`), and 5-state project & global accountability dashboards + timeline (`/accountability`, `/projects/[id]/accountability`).
-- Stage 5.7: Post-audit security & correctness hardening applied (sanitized `/api/v1/health` error detail, prompt-injection delimiter escaping, `persist_db` snapshot refresh during concurrent runs, non-canonical unit normalization + `"w"` power rate handling, undated period bucket exclusion, cross-category structural match screening, differing `evidence_tier` dedup separation, `human_edited`/finding document lock guards, contradictory finding-review rejection). Re-verified via Ruff/compileall (`104` files clean), `64 passed, 2 skipped` backend pytest, `2 passed` live `qwen3:4b` integration, `42 passed` Vitest / ESLint / `next build`, isolated-schema Alembic `0001 -> 0009 -> 0006 -> 0009` cycle preserving user `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), and full 12-step live HTTP end-to-end run with clean teardown; local changes remain unpushed pending user approval.
+- Stage 5.7: Post-audit security & correctness hardening applied (sanitized `/api/v1/health` error detail, prompt-injection delimiter escaping, `persist_db` snapshot refresh during concurrent runs, non-canonical unit normalization + `"w"` power rate handling, undated period bucket exclusion, cross-category structural match screening, differing `evidence_tier` dedup separation, `human_edited`/finding document lock guards, contradictory finding-review rejection). Re-verified via Ruff/compileall (`104` files clean), `64 passed, 2 skipped` backend pytest, `2 passed` live `qwen3:4b` integration, `42 passed` Vitest / ESLint / `next build`, isolated-schema Alembic `0001 -> 0009 -> 0006 -> 0009` cycle preserving user `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), and full 12-step live HTTP end-to-end run with clean teardown.
+
+## Phase 6 implementation
+
+- Migration `20261230_0010`: Created `geospatial_sites` table (`4` FKs, `5` indexes, `7` CHECK constraints), extended `evidence` with finite paired `latitude`, `longitude`, `spatial_precision`, added paired coordinate CHECK constraints & spatial indexes on `projects` and `evidence`, and added analytics composite indexes on `commitments` and `findings`.
+- Analytics backend (`analytics_service.py`, `api/v1/analytics.py`): Implemented `GET /api/v1/analytics/overview` and `GET /api/v1/analytics/projects/{project_id}` using bounded batch SQL queries with multi-dimensional filtering (`project_id`, `state`, `status`, `category`, `date_from`/`date_to`, `granularity=month|quarter`), Phase 5 5-state parity breakdowns, category linkage coverage, evidence tier funnel, finding classifications, reporting trends, and project attention rankings with non-violation caveats.
+- Geospatial backend (`geospatial_service.py`, `api/v1/geospatial.py`): Implemented WGS84 paired coordinate validation, cross-project FK verification, Haversine distance & advisory buffer alerts, human location verification with `AuditEvent` persistence, CRUD `/projects/{id}/sites`, `PATCH /evidence/{id}/coordinates`, RFC 7946 `GET /geospatial/map` with `bbox` and proximity radius filtering, regional rollups, unmapped project lists, and explicit satellite-unavailability reporting (`satellite_integration.status == "unavailable"`).
+- Frontend UI (`maplibre-gl`, `next build` 12 routes): Built `/analytics` (custom SVG charts, filter workspace, comparison matrix), `/geospatial` (dual-mode MapLibre GL WebGL viewer + SVG spatial fallback canvas, proximity search, feature provenance inspector, advisory & unmapped gap lists, satellite-unavailability notice), upgraded `/dashboard` portfolio readiness widget, updated `DashboardShell` navigation, and integrated `ProjectGeospatialPanel` inside `/projects/[id]`.
 
 ## Tested vs. unverified / remaining limitations
 
-- **Verified live:** PostgreSQL 18 (`20261230_0009`), local `qwen3:4b` commitment/evidence extraction and matching, deterministic unit conversion and drift rules, human review workflows, lock enforcement, and HTTP `200` across all 10 Next.js routes and API endpoints.
-- **Verified in mocked/component suites:** Frontend UI interactivity via Vitest/RTL (`42` tests across `13` files) rather than live headless browser automation.
-- **Remaining limitations:** No authentication/RBAC (single-user local prototype); no OCR for image-only PDFs; no vector/RAG retrieval or MapLibre UI; `/dashboard` remains the Phase 2 health shell while accountability metrics reside on `/accountability` and `/projects/[id]/accountability`; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
+- **Verified live:** PostgreSQL 18 (`20261230_0010`), local `qwen3:4b` commitment/evidence extraction and matching (`2 passed`), deterministic backend & API regression (`67 passed, 2 skipped`), isolated-schema Alembic `0001 -> 0010 -> 0009 -> 0010` cycle preserving user `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), frontend Vitest (`51 passed` across `15` files), ESLint (`0` errors), Next.js `16.5.3` production `next build`, and live FastAPI + Next.js + PostgreSQL + `qwen3:4b` E2E verification including 10-thread concurrency checks and clean teardown.
+- **Verified in mocked/component suites:** Browser DOM interactions & WebGL fallback viewport via Vitest/RTL (`51` tests) rather than interactive Chromium WebGL browser driving.
+- **Remaining limitations:** No authentication/RBAC (Phase 8); no downloadable stakeholder reports (Phase 7); no satellite/Sentinel-2/NDVI remote-sensing pipeline (explicitly labeled unavailable in API and UI); MapLibre WebGL canvas requires WebGL in the client browser and falls back to the interactive SVG coordinate viewer otherwise; no OCR for image-only PDFs or vector/RAG retrieval; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
 
 ## Next phase
 
-Phase 7 — Geospatial Intelligence & Subsequent Reporting (only when approved).
+Phase 7 — Reports and Stakeholder Communication (when started).

@@ -63,6 +63,12 @@ def update_project(db: Session, project_id: UUID, data: ProjectUpdate) -> Projec
         values["status"] = values["status"].value
     for field, value in values.items():
         setattr(project, field, value)
+    if (project.latitude is None) != (project.longitude is None):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Latitude and longitude must both be provided together or both cleared.",
+        )
     db.commit()
     db.refresh(project)
     return project

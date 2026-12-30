@@ -1,5 +1,6 @@
 import { DashboardShell } from "@/components/dashboard-shell";
 import { HealthStatus } from "@/components/health-status";
+import { PortfolioOverviewWidget } from "@/components/portfolio-overview-widget";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
@@ -34,11 +35,11 @@ export default function DashboardPage() {
           </Card>
           <Card>
             <h2 className="text-lg font-semibold text-[#12372a]">
-              Data readiness
+              Analytics & spatial readiness
             </h2>
             <p className="mt-3 text-sm leading-6 text-[#517166]">
-              No project records are displayed in the foundation shell. Metrics
-              will be derived from database records in later phases.
+              Cross-project accountability metrics and WGS84 spatial views are
+              computed directly from verified PostgreSQL records.
             </p>
           </Card>
         </div>
@@ -46,17 +47,9 @@ export default function DashboardPage() {
         <div className="mt-5">
           <Card>
             <h2 className="text-lg font-semibold text-[#12372a]">
-              Recent activity
+              Portfolio activity
             </h2>
-            <div className="mt-5 rounded-lg border border-dashed border-[#b8cbc5] bg-[#f7faf8] p-8 text-center">
-              <p className="text-sm font-semibold text-[#12372a]">
-                No activity to display
-              </p>
-              <p className="mt-2 text-sm text-[#517166]">
-                Project and document processing activity will appear after
-                project management is implemented.
-              </p>
-            </div>
+            <PortfolioOverviewWidget />
           </Card>
         </div>
       </div>

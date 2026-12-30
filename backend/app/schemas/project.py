@@ -3,9 +3,22 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
+import math
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _ensure_valid_coordinate(
+    value: Decimal | None, *, minimum: Decimal, maximum: Decimal, name: str
+) -> Decimal | None:
+    if value is None:
+        return None
+    if not math.isfinite(float(value)):
+        raise ValueError(f"{name} must be finite")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value
 
 
 class ProjectStatus(str, Enum):
@@ -43,18 +56,27 @@ class ProjectBase(BaseModel):
     @field_validator("latitude")
     @classmethod
     def validate_latitude(cls, value: Decimal | None) -> Decimal | None:
-        """Validate latitude range."""
-        if value is not None and not Decimal("-90") <= value <= Decimal("90"):
-            raise ValueError("latitude must be between -90 and 90")
-        return value
+        """Validate latitude range and finiteness."""
+        return _ensure_valid_coordinate(
+            value, minimum=Decimal("-90"), maximum=Decimal("90"), name="latitude"
+        )
 
     @field_validator("longitude")
     @classmethod
     def validate_longitude(cls, value: Decimal | None) -> Decimal | None:
-        """Validate longitude range."""
-        if value is not None and not Decimal("-180") <= value <= Decimal("180"):
-            raise ValueError("longitude must be between -180 and 180")
-        return value
+        """Validate longitude range and finiteness."""
+        return _ensure_valid_coordinate(
+            value, minimum=Decimal("-180"), maximum=Decimal("180"), name="longitude"
+        )
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self) -> "ProjectBase":
+        """Require latitude and longitude to be both provided or both omitted."""
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError(
+                "latitude and longitude must both be provided together or omitted together"
+            )
+        return self
 
 
 class ProjectCreate(ProjectBase):
@@ -89,18 +111,18 @@ class ProjectUpdate(BaseModel):
     @field_validator("latitude")
     @classmethod
     def validate_latitude(cls, value: Decimal | None) -> Decimal | None:
-        """Validate latitude range."""
-        if value is not None and not Decimal("-90") <= value <= Decimal("90"):
-            raise ValueError("latitude must be between -90 and 90")
-        return value
+        """Validate latitude range and finiteness."""
+        return _ensure_valid_coordinate(
+            value, minimum=Decimal("-90"), maximum=Decimal("90"), name="latitude"
+        )
 
     @field_validator("longitude")
     @classmethod
     def validate_longitude(cls, value: Decimal | None) -> Decimal | None:
-        """Validate longitude range."""
-        if value is not None and not Decimal("-180") <= value <= Decimal("180"):
-            raise ValueError("longitude must be between -180 and 180")
-        return value
+        """Validate longitude range and finiteness."""
+        return _ensure_valid_coordinate(
+            value, minimum=Decimal("-180"), maximum=Decimal("180"), name="longitude"
+        )
 
 
 class ProjectResponse(ProjectBase):
