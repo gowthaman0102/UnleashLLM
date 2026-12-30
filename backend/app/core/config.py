@@ -3,8 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlparse
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -86,6 +87,90 @@ class Settings(BaseSettings):
         gt=0,
         validation_alias="MAX_DOCX_COMPRESSION_RATIO",
     )
+
+    # Ollama and LLM settings
+    ollama_base_url: str = Field(
+        default="http://localhost:11434",
+        validation_alias="OLLAMA_BASE_URL",
+    )
+    ollama_model: str = Field(
+        default="qwen3:4b",
+        validation_alias="OLLAMA_MODEL",
+    )
+    ollama_timeout_seconds: int = Field(
+        default=120,
+        gt=0,
+        validation_alias="OLLAMA_TIMEOUT_SECONDS",
+    )
+    ollama_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=10,
+        validation_alias="OLLAMA_MAX_RETRIES",
+    )
+    llm_max_input_tokens: int = Field(
+        default=4096,
+        gt=0,
+        validation_alias="LLM_MAX_INPUT_TOKENS",
+    )
+    llm_max_output_tokens: int = Field(
+        default=2048,
+        gt=0,
+        validation_alias="LLM_MAX_OUTPUT_TOKENS",
+    )
+    llm_chunk_size_chars: int = Field(
+        default=4500,
+        gt=0,
+        validation_alias="LLM_CHUNK_SIZE_CHARS",
+    )
+    llm_chunk_overlap_chars: int = Field(
+        default=400,
+        ge=0,
+        validation_alias="LLM_CHUNK_OVERLAP_CHARS",
+    )
+    llm_max_concurrent_jobs: int = Field(
+        default=2,
+        gt=0,
+        le=8,
+        validation_alias="LLM_MAX_CONCURRENT_JOBS",
+    )
+    llm_enable_thinking: bool = Field(
+        default=False,
+        validation_alias="LLM_ENABLE_THINKING",
+    )
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def validate_ollama_base_url(cls, value: str) -> str:
+        """Ensure Ollama communication uses a local-only HTTP/HTTPS URL."""
+        cleaned = value.strip().rstrip("/")
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in {"http", "https"}:
+            raise ValueError("OLLAMA_BASE_URL must use http or https.")
+        host = (parsed.hostname or "").lower()
+        if host not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError(
+                "OLLAMA_BASE_URL must target a local loopback host (localhost, 127.0.0.1, or ::1)."
+            )
+        return cleaned
+
+    @field_validator("ollama_model")
+    @classmethod
+    def validate_ollama_model(cls, value: str) -> str:
+        """Reject blank model identifiers."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("OLLAMA_MODEL must not be blank.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_chunk_settings(self) -> "Settings":
+        """Ensure chunk overlap is strictly smaller than chunk size."""
+        if self.llm_chunk_overlap_chars >= self.llm_chunk_size_chars:
+            raise ValueError(
+                "LLM_CHUNK_OVERLAP_CHARS must be smaller than LLM_CHUNK_SIZE_CHARS."
+            )
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod

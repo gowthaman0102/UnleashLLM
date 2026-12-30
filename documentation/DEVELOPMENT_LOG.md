@@ -300,3 +300,16 @@
 - **Git push result:** Success. `origin/main` received the documentation synchronization commit.
 - **Remaining issues:** Stage 2 implementation and verification remain.
 - **Next planned task:** Begin Stage 2 secure document upload implementation.
+
+## 2026-12-30 17:19 IST — Phase 4 Stage 4.1 — LLM Infrastructure
+
+- **Task objective:** Inspect Ollama and Qwen3 environment, extend typed LLM configuration, implement replaceable local-only Ollama provider with retries/timeouts/safe JSON parsing, add `/api/v1/health/llm`, verify with deterministic unit tests and actual Qwen3 inference.
+- **Files created:** `backend/app/ai/exceptions.py`, `backend/app/ai/base.py`, `backend/app/ai/json_parser.py`, `backend/app/ai/ollama_client.py`, `backend/tests/test_llm_infrastructure.py`.
+- **Files modified:** `backend/app/ai/__init__.py`, `backend/app/core/config.py`, `backend/app/schemas/health.py`, `backend/app/api/v1/health.py`, `.env.example`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** Local-only Ollama URL enforcement, `OLLAMA_BASE_URL`/`OLLAMA_MODEL`/`OLLAMA_TIMEOUT_SECONDS`/`OLLAMA_MAX_RETRIES`/`LLM_MAX_INPUT_TOKENS`/`LLM_MAX_OUTPUT_TOKENS`/`LLM_CHUNK_SIZE_CHARS`/`LLM_CHUNK_OVERLAP_CHARS`/`LLM_MAX_CONCURRENT_JOBS`/`LLM_ENABLE_THINKING` settings, replaceable `LLMProvider` protocol, sanitized LLM exceptions, `<think>`/fence-stripping JSON parser rejecting non-finite constants, `OllamaClient` with `trust_env=False`, exponential retry on transient/format errors, no silent model substitution, and `GET /api/v1/health/llm`.
+- **Dependencies installed or changed:** None (reused existing `httpx==0.28.1` and `pydantic-settings==2.12.0`).
+- **Commands executed:** `ruff format .`, `ruff check .`, `python -m compileall -q app tests`, `pytest -q`, live `ollama serve` health and structured generation verification.
+- **Tests performed:** 6 deterministic LLM infrastructure unit tests (config bounds, JSON parsing, local-only enforcement, health states, mocked Ollama retries/timeouts/missing model/malformed JSON/input limits, `/health/llm` 200/503) plus full 41-test backend pytest suite and live `qwen3:4b` Ollama probe.
+- **Test results:** Backend pytest: 41 passed. Ruff lint and format checks passed. Python compilation passed. Live `GET /api/v1/health/llm` returned HTTP 200 (`qwen3:4b` available among `qwen3:8b`, `qwen3:4b`, `qwen3:1.7b`, `qwen2.5:7b`). Live `qwen3:4b` structured JSON check returned `{'status': 'ok'}` in 2487 ms.
+- **Errors encountered:** Initial unit test expected `Response().status_code` to be `None` before FastAPI defaults it to `200`; corrected assertion to `200`. Desktop Ollama GUI auto-launch failed inside current session, while `ollama serve` ran headlessly on `127.0.0.1:11434`.
+- **Next planned task:** Proceed to Stage 4.2 — Commitment Extraction Engine (prompt templates, chunking, Pydantic schemas, source verification, deduplication, orchestration).

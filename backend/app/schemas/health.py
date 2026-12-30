@@ -26,3 +26,22 @@ class HealthResponse(BaseModel):
     status: str
     application: ApplicationHealth
     database: DatabaseHealth
+
+
+class LLMHealthDetails(BaseModel):
+    """Local LLM provider health check result."""
+
+    status: str
+    provider: str
+    model: str
+    model_available: bool
+    available_models: list[str]
+    detail: str
+
+
+class LLMHealthResponse(BaseModel):
+    """Application and local LLM readiness response."""
+
+    status: str
+    application: ApplicationHealth
+    llm: LLMHealthDetails
