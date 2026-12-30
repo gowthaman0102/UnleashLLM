@@ -245,6 +245,8 @@
 - **Files modified:** Extraction service/model/schema/API/config, upload validation, frontend panel/types/API/tests, environment and documentation.
 - **Features implemented:** Genuine process timeout, Windows Job Object/process verification, stale-run recovery, concurrent race handling, DOCX ZIP/XML preflight, paragraph/table provenance, public error fields, safe 0004 downgrade, run-grouped frontend preview.
 - **Tests performed:** Full backend pytest, focused process/lifecycle tests, frontend Vitest, Ruff, compileall, ESLint/build, actual HTTP/PostgreSQL verification, migration downgrade refusal/restoration.
+- **Git commit hash:** `9e87eccadef1b4847165bc9de5717750ab37f141`.
+- **Git push result:** Pending. GitHub push returned 403: `gowthaman02-ai` is denied access to `gowthaman0102/UnleashLLM`.
 - **Remaining issues:** Final commit/push and synchronization verification remain.
 - **Next planned task:** Complete final diff review, commit/push, verify remote hashes and clean tree.
 

@@ -186,9 +186,8 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 
 ## Phase 3 Stage 3 correction results
 
-- Backend pytest: correction lifecycle/extraction suite passed.
-- Frontend Vitest: 26 passed.
-- Backend pytest: 35 passed.
+- Backend pytest: 35 passed in 16.03s.
+- Frontend Vitest: 26 passed in 5.29s across 7 test files.
 - Windows process lifecycle tests verified timeout cleanup and active-worker startup protection.
 - Stale-run recovery tests verified stopped-worker recovery and retry.
 - Late-result test verified recovered runs cannot be overwritten.
