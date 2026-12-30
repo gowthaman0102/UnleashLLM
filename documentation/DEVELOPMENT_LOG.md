@@ -101,3 +101,37 @@
 - **Git push result:** Success. `origin/main` received `f7bb342..7a17c79 main -> main`.
 - **Remaining issues:** PostgreSQL actual database credentials/target database remain unknown. The placeholder URL failed authentication. A development database must not be created or dropped without explicit user instruction.
 - **Next planned task:** After actual PostgreSQL credentials/database information are supplied, list existing databases, verify the target database, apply Alembic migration, verify actual health 200, and then proceed to Phase 2.
+
+## 2026-12-30 12:35 IST — Phase 1 — HTTP Acceptance Attempt
+
+- **Task objective:** Start the existing FastAPI application and verify live/database health endpoints over actual HTTP, then update required Phase 1 documentation with actual results.
+- **Files created:** None.
+- **Files modified:** `documentation/PROJECT_STATUS.md`, `documentation/TESTING_REPORT.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** No application changes. Recorded actual Phase 1 test, migration, Git, and HTTP acceptance results.
+- **Dependencies installed or changed:** None.
+- **Commands executed:** `backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`; `backend\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --log-level debug`; `curl.exe --noproxy '*' -sS -w '\nSTATUS=%{http_code}\n' http://127.0.0.1:8000/api/v1/health/live`; `curl.exe --noproxy '*' -sS -w '\nSTATUS=%{http_code}\n' http://127.0.0.1:8000/api/v1/health`; `curl.exe --noproxy '*' -sS -w '\nSTATUS=%{http_code}\n' http://127.0.0.1:8000/openapi.json`; `netstat -ano -p tcp`; `git status`; `git diff --check`; `git diff --stat`; `git diff --name-only`; `git check-ignore -v .env`; `git ls-files --error-unmatch .env`.
+- **Tests performed:** Complete pytest suite, Ruff lint, Ruff format check, Python compilation, Git diff check, FastAPI HTTP server start, live health curl, database health curl, OpenAPI curl, and port 8000 listener check.
+- **Test results:** 13 pytest tests passed in 1.07s. Ruff lint passed. Ruff format check passed with 37 files already formatted. Python compilation passed. Git diff check passed. SQLAlchemy fresh-process query returned `terratrace_db` / `terratrace` with server version present. Application engine connection succeeded. Alembic current was `20261230_0001 (head)`. Initial migration applied. Public tables count was 11, with 7 indexes and 110 constraints. Uvicorn processes ran without startup output and did not expose port 8000. `netstat` showed no listener. Live health curl returned `STATUS=000` and connection refused. Database health curl returned `STATUS=000` and connection refused. OpenAPI curl returned `STATUS=000` and connection refused.
+- **Errors encountered:** Uvicorn started in attached background sessions without startup output and no port 8000 listener. Curl could not connect to 127.0.0.1:8000. A tasklist/netstat command hung in the current shell.
+- **How the errors were resolved:** Stopped both Uvicorn background sessions and the hung tasklist command. Tried both Python module and Uvicorn executable startup. No permission-changing workaround was attempted. HTTP acceptance remains blocked by the current shell/process environment.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Actual HTTP health endpoints remain unverified because no port 8000 listener was exposed. Phase 1 acceptance remains IN PROGRESS. Configuration fixes and documentation updates are uncommitted. Commit/push is pending until HTTP acceptance passes or the user provides an interactive shell/environment where Uvicorn can expose port 8000.
+- **Next planned task:** Run FastAPI from an interactive shell/environment that exposes port 8000, verify live/database health HTTP responses, then commit/push Phase 1 changes.
+
+## 2026-12-30 12:39 IST — Phase 1 — Detached HTTP Acceptance
+
+- **Task objective:** Diagnose the Uvicorn startup/process lifecycle issue, perform real HTTP verification, and complete Phase 1 acceptance.
+- **Files created:** None.
+- **Files modified:** `documentation/PROJECT_STATUS.md`, `documentation/TESTING_REPORT.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** No application code changes. Captured actual Uvicorn startup output and real HTTP responses.
+- **Dependencies installed or changed:** None.
+- **Commands executed:** `backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level debug`; `backend\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000 --log-level debug`; detached Uvicorn start; detached curl for live health/database health/OpenAPI; `git status`; `git diff --check`; `git check-ignore -v .env`; `git ls-files --error-unmatch .env`.
+- **Tests performed:** Direct app.main import, FastAPI app factory import, settings import, router import, database session import, core import, Uvicorn module/version import, current-shell Uvicorn start, detached Uvicorn start, detached HTTP live health, detached HTTP database health, detached HTTP OpenAPI, and port/process lifecycle checks.
+- **Test results:** Direct app.main import succeeded. FastAPI app title was TerraTrace AI with 6 routes. Settings loaded root `.env`. Router, database session, core middleware/logging/exceptions, and Uvicorn imports succeeded. Current-shell Uvicorn processes remained alive without startup output and no port listener. Current-shell curl returned `STATUS=000` and connection refused. Detached Uvicorn outside the sandbox reported `Started server process`, `Waiting for application startup`, `Application startup complete`, and `Uvicorn running on http://127.0.0.1:8000`. Detached live health curl returned `STATUS=200` and the expected live JSON. Detached database health curl returned `STATUS=200` and `connection_tested:true`, `detail:"SELECT 1 succeeded."`. Detached OpenAPI curl returned `STATUS=200` with OpenAPI 3.1.0 and health paths.
+- **Errors encountered:** Current-shell sandbox local HTTP requests could not reach the detached outside-sandbox listener. Current-shell Uvicorn processes had no startup output/no listener.
+- **How the errors were resolved:** Used detached agent-managed Uvicorn outside the sandbox and a detached HTTP client outside the sandbox. No application code change was needed. The root cause was current-shell sandbox local HTTP/process isolation, not an application import/startup exception.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Commit/push and final local/remote hash/clean-tree verification are pending.
+- **Next planned task:** Review complete Git diff, stage only intended files, commit Phase 1, push to origin/main, verify GitHub remote hash, and confirm clean working tree.

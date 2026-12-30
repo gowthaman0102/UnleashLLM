@@ -1,6 +1,8 @@
 """Settings configuration tests."""
 
-from app.core.config import Settings
+from pathlib import Path
+
+from app.core.config import ROOT_ENV_FILE, Settings
 
 
 def test_settings_parse_comma_separated_cors_origins() -> None:
@@ -21,4 +23,21 @@ def test_settings_load_database_url_from_environment() -> None:
     )
     assert settings.database_url == (
         "postgresql+psycopg://test:test@localhost:5432/testdb"
+    )
+
+
+def test_root_env_file_path_resolves_to_repository_root() -> None:
+    expected = Path(__file__).resolve().parents[2] / ".env"
+    assert ROOT_ENV_FILE == expected
+
+
+def test_settings_load_database_url_from_explicit_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:5432/testdb\n",
+        encoding="utf-8",
+    )
+    settings = Settings(_env_file=env_file)
+    assert settings.database_url == (
+        "postgresql+psycopg://test:test@127.0.0.1:5432/testdb"
     )

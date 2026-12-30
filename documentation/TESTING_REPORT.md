@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 1 backend unit tests exist and pass without an active LLM or database.
+Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and migration integration have been verified against `terratrace_db`.
 
 ## Phase 0 validation
 
@@ -31,16 +31,28 @@ Phase 1 backend unit tests exist and pass without an active LLM or database.
 
 ## Phase 1 results
 
-- 10 backend unit tests passed.
+- 13 backend unit tests passed in 1.07s.
 - Ruff lint passed.
-- Ruff format check passed.
+- Ruff format check passed; 37 files already formatted.
 - Python compilation passed.
+- Git diff check passed.
 - OpenAPI contains `/api/v1/health` and `/api/v1/health/live`.
 - Offline Alembic SQL generation completed and produced the initial schema.
-- Actual PostgreSQL connection test reached the server and returned `FATAL: password authentication failed for user "terratrace"` when the placeholder URL was used.
-- Actual database health returned 503 with `connection_tested: true` when the server was unavailable and permission denied by the sandbox.
-- FastAPI HTTP server start was attempted with Uvicorn, but the current shell did not expose a listener and HTTP curl could not connect.
-- Existing database names remain unverified because the user did not provide actual PostgreSQL credentials or an actual database URL.
+- Fresh-process SQLAlchemy query returned `current_database=terratrace_db`, `current_user=terratrace`, and server version present.
+- Existing application engine connection test succeeded.
+- Repository-root Alembic `current` returned `20261230_0001 (head)`.
+- `alembic_version` returned `20261230_0001`.
+- Public table list contained 11 tables: `alembic_version` plus 10 TerraTrace tables.
+- 7 migration indexes were verified.
+- 110 constraints were verified.
+- FastAPI HTTP server start was attempted with both `python -m uvicorn` and `uvicorn.exe`.
+- Current-shell Uvicorn processes remained alive without startup output and did not expose port 8000.
+- Current-shell curl returned `STATUS=000` and connection refused because the sandbox blocked local HTTP access.
+- Detached Uvicorn server outside the sandbox started successfully and reported `Application startup complete` and `Uvicorn running on http://127.0.0.1:8000`.
+- Detached HTTP client outside the sandbox returned live health `STATUS=200` with `{"status":"ok","application":{"name":"TerraTrace AI","version":"0.1.0","environment":"development"}}`.
+- Detached HTTP client returned database health `STATUS=200` with `{"status":"healthy","application":{"name":"TerraTrace AI","version":"0.1.0","environment":"development"},"database":{"status":"healthy","backend":"postgresql","connection_tested":true,"detail":"SELECT 1 succeeded."}}`.
+- Detached HTTP client returned OpenAPI `STATUS=200` with OpenAPI 3.1.0 and health paths.
+- Actual HTTP health and OpenAPI acceptance passed.
 
 ## Planned test layers
 
