@@ -148,8 +148,8 @@
 - **Test results:** Direct app.main import succeeded. FastAPI app title was TerraTrace AI with 6 routes. Settings loaded root `.env`. Router, database session, core middleware/logging/exceptions, and Uvicorn imports succeeded. Current-shell Uvicorn processes remained alive without startup output and no port listener. Current-shell curl returned `STATUS=000` and connection refused. Detached Uvicorn outside the sandbox reported `Started server process`, `Waiting for application startup`, `Application startup complete`, and `Uvicorn running on http://127.0.0.1:8000`. Detached live health curl returned `STATUS=200` and the expected live JSON. Detached database health curl returned `STATUS=200` and `connection_tested:true`, `detail:"SELECT 1 succeeded."`. Detached OpenAPI curl returned `STATUS=200` with OpenAPI 3.1.0 and health paths.
 - **Errors encountered:** Current-shell sandbox local HTTP requests could not reach the detached outside-sandbox listener. Current-shell Uvicorn processes had no startup output/no listener.
 - **How the errors were resolved:** Used detached agent-managed Uvicorn outside the sandbox and a detached HTTP client outside the sandbox. No application code change was needed. The root cause was current-shell sandbox local HTTP/process isolation, not an application import/startup exception.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
+- **Git commit hash:** `c35d904603fdb8800f9cd7617c21eb499eada9c1`.
+- **Git push result:** Success. `origin/main` received `c35d904`.
 - **Remaining issues:** Commit/push and final local/remote hash/clean-tree verification are pending.
 - **Next planned task:** Review complete Git diff, stage only intended files, commit Phase 1, push to origin/main, verify GitHub remote hash, and confirm clean working tree.
 
@@ -199,9 +199,9 @@
 - **Test results:** Backend 24 passed. Frontend 19 passed. Ruff lint/format passed. Python compilation passed. ESLint passed. Production build passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. List/detail 200. PostgreSQL 3 document rows. Independent SHA-256 matched all 3. Files existed outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete. Alembic current `20261230_0001 (head)`.
 - **Errors encountered:** Initial frontend test cleanup caused duplicate DOM elements. ESLint set-state-in-effect rejected synchronous load call. A detached HTTP verifier assertion compared PostgreSQL UUID to HTTP string directly.
 - **How the errors were resolved:** Added Testing Library cleanup after each test. Changed effect to direct async promise callbacks. Changed UUID comparison to `str(pid) == project_id`. The verifier reran and passed.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
-- **Remaining issues:** Commit/push, documentation synchronization commit, final local/remote hashes, and clean working tree remain.
+- **Git commit hash:** `f086deaa1411c4a0298db5caadfb46aaa507f484`.
+- **Git push result:** Success. `origin/main` received `f086dea`.
+- **Remaining issues:** Documentation synchronization commit/push, final local/remote hashes, and clean working tree remain.
 - **Next planned task:** Inspect full diff, stage intended files only, commit/push verified Stage 2 work, create documentation synchronization commit if needed, verify remote hashes and clean tree, and stop before Stage 3.
 
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
