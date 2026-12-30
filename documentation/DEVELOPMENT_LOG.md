@@ -182,8 +182,8 @@
 - **Test results:** Branch main, clean tree, HEAD/local main/origin/main/remote main all `a3d899794fccaad2029552d1e9bf837082cf1c0d`. `.env` is ignored/untracked. Database `terratrace_db`, user `terratrace`, projects=0, documents=0, document_pages=0. Alembic current `20261230_0001 (head)`. Upload settings absent. python-multipart/aiofiles/python-magic/filetype absent.
 - **Errors encountered:** None.
 - **How the errors were resolved:** No workaround needed.
-- **Git commit hash:** Pending.
-- **Git push result:** Pending.
+- **Git commit hash:** `5d36a2c814d4dd8ddb25c88b50b078fcc9e7ad19`.
+- **Git push result:** Success. `origin/main` received `5d36a2c`.
 - **Remaining issues:** Stage 2 implementation and verification remain.
 - **Next planned task:** Add upload settings, schemas, storage service, document API/service, tests, frontend upload interface, and actual HTTP verification.
 
@@ -235,7 +235,7 @@
 - **How the errors were resolved:** Allowed form-feed in TXT validation. Added migration 0004 to drop the old unique constraint; run/page/section unique constraint preserves history.
 - **Git commit hash:** Pending.
 - **Git push result:** Pending.
-- **Remaining issues:** Commit/push and final local/remote hash/clean-tree verification remain.
+- **Remaining issues:** Documentation synchronization commit/push and final local/remote hash/clean-tree verification remain.
 - **Next planned task:** Inspect diff, stage intended files, commit/push Stage 3, verify remote hashes and clean tree, and stop before Stage 4.
 
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
