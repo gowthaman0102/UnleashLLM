@@ -6,6 +6,16 @@ from app.models.accountability import (
 )
 from app.models.amendment import CommitmentAmendment
 from app.models.audit_event import AuditEvent
+from app.models.auth import (
+    AuthAuditEvent,
+    PasswordResetToken,
+    Permission,
+    ProjectMembership,
+    Role,
+    RolePermission,
+    UserRole,
+    UserSession,
+)
 from app.models.commitment import Commitment, CommitmentExtractionRun
 from app.models.document import Document, DocumentExtractionRun, DocumentPage
 from app.models.evidence import (
@@ -23,6 +33,7 @@ from app.models.user import User
 __all__ = [
     "AccountabilityAnalysisRun",
     "AuditEvent",
+    "AuthAuditEvent",
     "Commitment",
     "CommitmentAmendment",
     "CommitmentEvidenceMatch",
@@ -35,8 +46,15 @@ __all__ = [
     "EvidenceExtractionRun",
     "Finding",
     "GeospatialSite",
+    "PasswordResetToken",
+    "Permission",
     "Project",
+    "ProjectMembership",
     "Report",
     "Review",
+    "Role",
+    "RolePermission",
     "User",
+    "UserRole",
+    "UserSession",
 ]

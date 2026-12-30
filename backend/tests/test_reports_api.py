@@ -30,6 +30,7 @@ from app.services.project_service import create_project, delete_project
 from app.services.report_export_service import sanitize_csv_cell
 from app.services.report_pdf_renderer import build_report_html, render_report_pdf
 from app.services.report_storage_service import resolve_download_artifact
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -230,6 +231,7 @@ def test_reports_end_to_end_all_types_immutability_regeneration_and_cleanup(
 
     project_ids: list[UUID] = []
     report_ids: list[UUID] = []
+    auth_user = None
     try:
         with SessionLocal() as db:
             project = create_project(
@@ -384,7 +386,10 @@ def test_reports_end_to_end_all_types_immutability_regeneration_and_cleanup(
             db.add_all([finding, amend, site])
             db.commit()
 
-            with TestClient(app) as client:
+            auth_user = create_test_auth_user(
+                db, role="administrator", project_ids=[project.id]
+            )
+            with TestClient(app, headers=auth_user.headers) as client:
                 # 1. Invalid requests rejected cleanly (422)
                 assert (
                     client.post(
@@ -620,6 +625,8 @@ def test_reports_end_to_end_all_types_immutability_regeneration_and_cleanup(
                 assert db.get(Report, stale_id).error_code == "REPORT_INTERRUPTED"
     finally:
         with SessionLocal() as cleanup_db:
+            if auth_user is not None:
+                auth_user.cleanup(cleanup_db)
             for rid in report_ids:
                 existing = cleanup_db.get(Report, rid)
                 if existing is not None:

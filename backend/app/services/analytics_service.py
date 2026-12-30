@@ -493,35 +493,41 @@ def get_portfolio_analytics(
     date_from: date | None = None,
     date_to: date | None = None,
     granularity: PeriodGranularity = "month",
+    allowed_project_ids: list[UUID] | None = None,
 ) -> PortfolioAnalyticsResponse:
-    """Compute deterministic portfolio or project analytics across PostgreSQL data."""
+    """Compute deterministic portfolio or project analytics across authorized PostgreSQL data."""
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="date_from must be on or before date_to.",
         )
 
-    all_projects = list(
-        db.scalars(select(Project).order_by(Project.created_at.desc())).all()
-    )
+    if allowed_project_ids is not None and not allowed_project_ids:
+        all_projects = []
+    else:
+        proj_stmt = select(Project).order_by(Project.created_at.desc())
+        if allowed_project_ids is not None:
+            proj_stmt = proj_stmt.where(Project.id.in_(allowed_project_ids))
+        all_projects = list(db.scalars(proj_stmt).all())
+
     if project_id is not None and all(p.id != project_id for p in all_projects):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Project not found.",
         )
 
-    all_categories = sorted(
-        {
-            cat.strip()
-            for cat in db.scalars(
-                select(Commitment.category).where(
-                    Commitment.is_active.is_(True),
-                    Commitment.category.is_not(None),
-                )
-            ).all()
-            if cat and cat.strip()
-        }
-    )
+    if allowed_project_ids is not None and not allowed_project_ids:
+        all_categories: list[str] = []
+    else:
+        cat_stmt = select(Commitment.category).where(
+            Commitment.is_active.is_(True),
+            Commitment.category.is_not(None),
+        )
+        if allowed_project_ids is not None:
+            cat_stmt = cat_stmt.where(Commitment.project_id.in_(allowed_project_ids))
+        all_categories = sorted(
+            {cat.strip() for cat in db.scalars(cat_stmt).all() if cat and cat.strip()}
+        )
     facets = AnalyticsFacets(
         available_states=sorted(
             {p.state.strip() for p in all_projects if p.state and p.state.strip()}

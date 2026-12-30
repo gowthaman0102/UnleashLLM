@@ -20,6 +20,8 @@ vi.mock("@/lib/api", () => ({
   fetchDocumentPages: vi.fn(),
   fetchExtractionRunPages: vi.fn(),
   fetchExtractionRuns: vi.fn(),
+  getDocumentDownloadUrl: (id: string) =>
+    `http://localhost:8000/api/v1/documents/${id}/download`,
 }));
 
 const mockedFetch = vi.mocked(fetchProjectDocuments);

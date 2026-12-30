@@ -6,10 +6,11 @@ import { Suspense, useEffect, useState } from "react";
 
 import { DashboardShell } from "@/components/dashboard-shell";
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
+import { ProjectAccountabilityWorkspace } from "@/components/project-accountability-workspace";
 import { ProjectCommitmentsWorkspace } from "@/components/project-commitments-workspace";
 import { ProjectEvidenceWorkspace } from "@/components/project-evidence-workspace";
-import { ProjectAccountabilityWorkspace } from "@/components/project-accountability-workspace";
 import { ProjectGeospatialPanel } from "@/components/project-geospatial-panel";
+import { ProjectMembersPanel } from "@/components/project-members-panel";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { deleteProject, fetchProject } from "@/lib/api";
@@ -139,6 +140,9 @@ function ProjectDetailContent() {
                 projectLatitude={project.latitude}
                 projectLongitude={project.longitude}
               />
+            </div>
+            <div className="mt-5">
+              <ProjectMembersPanel projectId={project.id} />
             </div>
           </>
         )}

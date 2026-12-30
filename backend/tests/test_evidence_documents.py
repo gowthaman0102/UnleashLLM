@@ -15,6 +15,7 @@ from app.models.audit_event import AuditEvent
 from app.models.evidence import Evidence
 from app.schemas.project import ProjectCreate
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 
 
 def test_evidence_document_metadata_filtering_and_lock_protection(
@@ -32,9 +33,12 @@ def test_evidence_document_metadata_filtering_and_lock_protection(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         doc_ids: list[UUID] = []
         try:
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 # Invalid reporting period rejected
                 bad_period = client.post(
                     f"/api/v1/projects/{project_id}/documents",
@@ -133,6 +137,7 @@ def test_evidence_document_metadata_filtering_and_lock_protection(
                 assert blocked_del.status_code == 409
                 assert len(list(tmp_path.iterdir())) == 1
         finally:
+            auth_user.cleanup(db)
             delete_project(db, project_id)
             if doc_ids:
                 db.query(AuditEvent).filter(

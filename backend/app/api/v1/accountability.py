@@ -7,6 +7,17 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    AuthContext,
+    authorize_amendment_action,
+    authorize_commitment_action,
+    authorize_finding_action,
+    authorize_match_action,
+    authorize_project_action,
+    get_accessible_project_ids,
+    get_current_auth,
+    require_permission,
+)
 from app.db.session import get_db
 from app.schemas.accountability import (
     AccountabilityAnalysisRunResponse,
@@ -59,9 +70,11 @@ def start_accountability_analysis(
     payload: AnalyzeAccountabilityRequest = Body(
         default_factory=AnalyzeAccountabilityRequest
     ),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> AccountabilityAnalysisRunResponse:
     """Trigger AI-assisted commitment-evidence matching and deterministic promise drift analysis."""
+    authorize_project_action(db, auth, project_id, "accountability:run")
     run = enqueue_accountability_analysis(
         db,
         project_id,
@@ -78,9 +91,11 @@ def start_accountability_analysis(
 )
 def get_accountability_runs(
     project_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[AccountabilityAnalysisRunResponse]:
-    """List accountability analysis runs for a project."""
+    """List accountability analysis runs for an authorized project."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return [
         AccountabilityAnalysisRunResponse.from_run(run)
         for run in list_analysis_runs(db, project_id)
@@ -94,9 +109,11 @@ def get_accountability_runs(
 def get_accountability_run_detail(
     project_id: UUID,
     run_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> AccountabilityAnalysisRunResponse:
     """Get detailed status for an accountability analysis run."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return AccountabilityAnalysisRunResponse.from_run(
         get_analysis_run(db, project_id, run_id)
     )
@@ -113,9 +130,11 @@ def get_project_matches(
     match_status: str | None = Query(default=None),
     review_status: str | None = Query(default=None),
     include_superseded: bool = Query(default=False),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentEvidenceMatchResponse]:
-    """List M:N commitment-to-evidence matches for a project."""
+    """List M:N commitment-to-evidence matches for an authorized project."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return list_project_matches(
         db,
         project_id,
@@ -133,9 +152,11 @@ def get_project_matches(
 )
 def get_commitment_matches(
     commitment_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentEvidenceMatchResponse]:
     """List all evidence matches linked to an approved commitment."""
+    authorize_commitment_action(db, auth, commitment_id, "accountability:read")
     return list_commitment_matches(db, commitment_id)
 
 
@@ -147,9 +168,11 @@ def get_commitment_matches(
 def add_manual_match(
     commitment_id: UUID,
     data: MatchCreateRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentEvidenceMatchResponse:
     """Manually link an evidence record to an approved commitment."""
+    authorize_commitment_action(db, auth, commitment_id, "accountability:write")
     return create_manual_match(db, commitment_id, data)
 
 
@@ -160,10 +183,12 @@ def add_manual_match(
 def submit_match_review(
     match_id: UUID,
     data: MatchReviewRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentEvidenceMatchResponse:
     """Approve, reject, or adjust a commitment-to-evidence match."""
-    return review_match(db, match_id, data)
+    authorize_match_action(db, auth, match_id, "accountability:review")
+    return review_match(db, match_id, data, reviewer_id=auth.user.id)
 
 
 @router.get(
@@ -172,9 +197,11 @@ def submit_match_review(
 )
 def get_unmatched_commitments(
     project_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentResponse]:
     """List approved commitments that currently have no submitted/matched evidence."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return list_unmatched_commitments(db, project_id)
 
 
@@ -189,9 +216,11 @@ def get_project_findings(
     review_status: str | None = Query(default=None),
     commitment_id: UUID | None = Query(default=None),
     include_superseded: bool = Query(default=False),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[FindingResponse]:
     """List promise drift, shortfall, missing report, contradiction, and amendment findings."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return list_project_findings(
         db,
         project_id,
@@ -210,10 +239,12 @@ def get_project_findings(
 def submit_finding_review(
     finding_id: UUID,
     data: FindingReviewRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> FindingResponse:
     """Confirm, dismiss, or mark a promise drift finding as needing correction."""
-    return review_finding(db, finding_id, data)
+    authorize_finding_action(db, auth, finding_id, "accountability:review")
+    return review_finding(db, finding_id, data, reviewer_id=auth.user.id)
 
 
 @router.get(
@@ -223,9 +254,11 @@ def submit_finding_review(
 def get_project_amendments(
     project_id: UUID,
     commitment_id: UUID | None = Query(default=None),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentAmendmentResponse]:
-    """List proposed and formally authorized commitment amendments for a project."""
+    """List proposed and formally authorized commitment amendments for an authorized project."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return [
         CommitmentAmendmentResponse.model_validate(item)
         for item in list_project_amendments(db, project_id, commitment_id=commitment_id)
@@ -240,9 +273,11 @@ def get_project_amendments(
 def submit_amendment_proposal(
     commitment_id: UUID,
     data: CommitmentAmendmentCreate,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentAmendmentResponse:
     """Submit a formal or proposed amendment referencing an approved commitment."""
+    authorize_commitment_action(db, auth, commitment_id, "accountability:write")
     return CommitmentAmendmentResponse.model_validate(
         create_amendment(db, commitment_id, data)
     )
@@ -255,11 +290,13 @@ def submit_amendment_proposal(
 def submit_amendment_review(
     amendment_id: UUID,
     data: CommitmentAmendmentReviewRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentAmendmentResponse:
     """Verify/authorize or reject a proposed commitment amendment."""
+    authorize_amendment_action(db, auth, amendment_id, "accountability:review")
     return CommitmentAmendmentResponse.model_validate(
-        review_amendment(db, amendment_id, data)
+        review_amendment(db, amendment_id, data, reviewer_id=auth.user.id)
     )
 
 
@@ -269,9 +306,11 @@ def submit_amendment_review(
 )
 def get_project_accountability_dashboard(
     project_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ProjectAccountabilityDashboardResponse:
     """Return Stage 5.6 project accountability summary, 5-state indicator matrix, and timeline."""
+    authorize_project_action(db, auth, project_id, "accountability:read")
     return build_project_accountability_dashboard(db, project_id)
 
 
@@ -280,7 +319,9 @@ def get_project_accountability_dashboard(
     response_model=GlobalAccountabilitySummaryResponse,
 )
 def get_global_accountability_summary(
+    auth: AuthContext = Depends(require_permission("accountability:read")),
     db: Session = Depends(get_db),
 ) -> GlobalAccountabilitySummaryResponse:
-    """Return real cross-project accountability summary metrics and recent trace events."""
-    return build_global_accountability_summary(db)
+    """Return real accountability summary metrics scoped to projects authorized for caller."""
+    allowed_ids = get_accessible_project_ids(db, auth)
+    return build_global_accountability_summary(db, allowed_project_ids=allowed_ids)

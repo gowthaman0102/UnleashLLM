@@ -6,9 +6,20 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    AuthContext,
+    authorize_project_action,
+    authorize_report_action,
+    get_accessible_project_ids,
+    get_current_auth,
+    require_permission,
+)
+from app.core.rbac import ROLE_STAKEHOLDER
 from app.db.session import get_db
+from app.models.auth import ProjectMembership
 from app.schemas.report import (
     ReportCreateRequest,
     ReportDetailResponse,
@@ -36,9 +47,12 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 def _stream_report_artifact(
-    db: Session, report_id: UUID, export_format: ReportExportFormat
+    db: Session,
+    auth: AuthContext,
+    report_id: UUID,
+    export_format: ReportExportFormat,
 ) -> FileResponse:
-    report = get_report(db, report_id)
+    report, _ = authorize_report_action(db, auth, report_id, "reports:download")
     if report.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -80,9 +94,17 @@ def _stream_report_artifact(
 )
 def trigger_report_generation(
     data: ReportCreateRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ReportResponse:
     """Enqueue asynchronous generation of a bilingual PDF/CSV/JSON accountability report."""
+    if data.project_id is not None:
+        authorize_project_action(db, auth, data.project_id, "reports:create")
+    elif not auth.has_permission("reports:portfolio"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Portfolio-wide reports require administrator privileges.",
+        )
     report = create_and_enqueue_report(db, data)
     return ReportResponse.from_report(get_report(db, report.id))
 
@@ -95,9 +117,31 @@ def list_report_history(
     language: ReportLanguage | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
+    auth: AuthContext = Depends(require_permission("reports:read")),
     db: Session = Depends(get_db),
 ) -> list[ReportResponse]:
-    """List report generation history filtered by project, type, status, or language."""
+    """List report generation history scoped strictly to authorized projects."""
+    stakeholder_project_ids: list[UUID] | None = None
+    if project_id is not None:
+        _, project_role = authorize_project_action(db, auth, project_id, "reports:read")
+        if project_role == ROLE_STAKEHOLDER:
+            if status_filter is not None and status_filter != "completed":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Stakeholders may only access completed reports.",
+                )
+            status_filter = "completed"
+    elif not auth.is_admin:
+        stakeholder_project_ids = list(
+            db.scalars(
+                select(ProjectMembership.project_id).where(
+                    ProjectMembership.user_id == auth.user.id,
+                    ProjectMembership.project_role == ROLE_STAKEHOLDER,
+                )
+            ).all()
+        )
+
+    allowed_ids = get_accessible_project_ids(db, auth)
     items = list_reports(
         db,
         project_id=project_id,
@@ -106,6 +150,9 @@ def list_report_history(
         language=language,
         limit=limit,
         offset=offset,
+        allowed_project_ids=allowed_ids,
+        include_portfolio=auth.has_permission("reports:portfolio"),
+        stakeholder_only_project_ids=stakeholder_project_ids,
     )
     return [ReportResponse.from_report(item) for item in items]
 
@@ -113,18 +160,22 @@ def list_report_history(
 @router.get("/{report_id}", response_model=ReportDetailResponse)
 def retrieve_report_detail(
     report_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ReportDetailResponse:
     """Retrieve full report metadata alongside the immutable verified snapshot."""
+    authorize_report_action(db, auth, report_id, "reports:read")
     return ReportDetailResponse.from_report_detail(get_report(db, report_id))
 
 
 @router.get("/{report_id}/status", response_model=ReportStatusResponse)
 def retrieve_report_status(
     report_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ReportStatusResponse:
     """Retrieve lightweight generation progress and artifact availability flags."""
+    authorize_report_action(db, auth, report_id, "reports:read")
     report = get_report(db, report_id)
     base = ReportResponse.from_report(report)
     return ReportStatusResponse(
@@ -155,9 +206,16 @@ def retrieve_report_status(
 def regenerate_report_version(
     report_id: UUID,
     data: ReportRegenerateRequest | None = None,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ReportResponse:
-    """Generate a new versioned snapshot linked to an existing report."""
+    """Generate a new versioned snapshot linked to an existing authorized report."""
+    existing, _ = authorize_report_action(db, auth, report_id, "reports:create")
+    if existing.project_id is None and not auth.has_permission("reports:portfolio"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Portfolio-wide reports require administrator privileges.",
+        )
     report = regenerate_report(db, report_id, data)
     return ReportResponse.from_report(get_report(db, report.id))
 
@@ -166,35 +224,45 @@ def regenerate_report_version(
 def download_report_artifact(
     report_id: UUID,
     export_format: ReportExportFormat,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> FileResponse:
     """Download stored PDF, CSV, or JSON report artifact securely."""
-    return _stream_report_artifact(db, report_id, export_format)
+    return _stream_report_artifact(db, auth, report_id, export_format)
 
 
 @router.get("/{report_id}/export/csv")
 def export_report_csv(
     report_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> FileResponse:
     """Download UTF-8 CSV dataset matching the immutable report snapshot."""
-    return _stream_report_artifact(db, report_id, "csv")
+    return _stream_report_artifact(db, auth, report_id, "csv")
 
 
 @router.get("/{report_id}/export/json")
 def export_report_json(
     report_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> FileResponse:
     """Download machine-readable UTF-8 JSON matching the immutable report snapshot."""
-    return _stream_report_artifact(db, report_id, "json")
+    return _stream_report_artifact(db, auth, report_id, "json")
 
 
 @router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_report(
     report_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Delete a completed or failed report and clean up stored export artifacts."""
+    """Delete a completed or failed authorized report and clean up stored export artifacts."""
+    existing, _ = authorize_report_action(db, auth, report_id, "reports:delete")
+    if existing.project_id is None and not auth.has_permission("reports:portfolio"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Portfolio-wide reports require administrator privileges.",
+        )
     delete_report(db, report_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

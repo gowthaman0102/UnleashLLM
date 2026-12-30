@@ -19,6 +19,7 @@ from app.models.geospatial import GeospatialSite
 from app.schemas.project import ProjectCreate
 from app.services.document_service import upload_document
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -26,6 +27,7 @@ def test_analytics_overview_filters_and_phase5_parity(tmp_path, monkeypatch) -> 
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
     project_ids: list[UUID] = []
+    auth_user = None
     try:
         with SessionLocal() as db:
             p1 = create_project(
@@ -203,7 +205,10 @@ def test_analytics_overview_filters_and_phase5_parity(tmp_path, monkeypatch) -> 
             db.add_all([finding_shortfall, site_p1])
             db.commit()
 
-            with TestClient(app) as client:
+            auth_user = create_test_auth_user(
+                db, role="administrator", project_ids=project_ids
+            )
+            with TestClient(app, headers=auth_user.headers) as client:
                 # 1. Single-project analytics matches Phase 5 indicator breakdown
                 p1_analytics = client.get(f"/api/v1/analytics/projects/{p1.id}")
                 assert p1_analytics.status_code == 200
@@ -263,5 +268,7 @@ def test_analytics_overview_filters_and_phase5_parity(tmp_path, monkeypatch) -> 
                 assert missing.status_code == 404
     finally:
         with SessionLocal() as cleanup_db:
+            if auth_user is not None:
+                auth_user.cleanup(cleanup_db)
             for pid in project_ids:
                 delete_project(cleanup_db, pid)

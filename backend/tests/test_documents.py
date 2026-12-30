@@ -8,6 +8,7 @@ from app.db.session import SessionLocal
 from app.main import app
 from app.schemas.project import ProjectCreate
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 
 
 def test_document_upload_list_detail_and_missing_project(tmp_path, monkeypatch) -> None:
@@ -25,8 +26,11 @@ def test_document_upload_list_detail_and_missing_project(tmp_path, monkeypatch) 
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 response = client.post(
                     f"/api/v1/projects/{project_id}/documents",
                     files={
@@ -56,6 +60,7 @@ def test_document_upload_list_detail_and_missing_project(tmp_path, monkeypatch) 
                 missing = client.get(f"/api/v1/projects/{uuid4()}/documents")
                 assert missing.status_code == 404
         finally:
+            auth_user.cleanup(db)
             delete_project(db, project_id)
             for path in tmp_path.iterdir():
                 path.unlink()
@@ -82,8 +87,13 @@ def test_storage_failure_does_not_persist_document(tmp_path, monkeypatch) -> Non
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
-            with TestClient(app, raise_server_exceptions=False) as client:
+            with TestClient(
+                app, raise_server_exceptions=False, headers=auth_user.headers
+            ) as client:
                 response = client.post(
                     f"/api/v1/projects/{project_id}/documents",
                     files={
@@ -99,4 +109,5 @@ def test_storage_failure_does_not_persist_document(tmp_path, monkeypatch) -> Non
                     client.get(f"/api/v1/projects/{project_id}/documents").json() == []
                 )
         finally:
+            auth_user.cleanup(db)
             delete_project(db, project_id)

@@ -5,6 +5,7 @@ from sqlalchemy import inspect
 from app.db.base import Base
 from app.models import (
     AuditEvent,
+    AuthAuditEvent,
     Commitment,
     Document,
     DocumentPage,
@@ -12,16 +13,31 @@ from app.models import (
     EvidenceAssessment,
     Finding,
     GeospatialSite,
+    PasswordResetToken,
+    Permission,
     Project,
+    ProjectMembership,
     Report,
     Review,
+    Role,
+    RolePermission,
     User,
+    UserRole,
+    UserSession,
 )
 
 
 def test_initial_model_tables_are_registered() -> None:
     expected = {
         "users",
+        "roles",
+        "permissions",
+        "role_permissions",
+        "user_roles",
+        "project_memberships",
+        "user_sessions",
+        "password_reset_tokens",
+        "auth_audit_events",
         "projects",
         "documents",
         "document_pages",
@@ -47,12 +63,21 @@ def test_project_relationships_are_defined() -> None:
         "findings",
         "geospatial_sites",
         "reports",
+        "memberships",
     }.issubset(relationships)
 
 
 def test_core_model_primary_keys_and_timestamps() -> None:
     for model in (
         User,
+        Role,
+        Permission,
+        RolePermission,
+        UserRole,
+        ProjectMembership,
+        UserSession,
+        PasswordResetToken,
+        AuthAuditEvent,
         Project,
         Document,
         DocumentPage,

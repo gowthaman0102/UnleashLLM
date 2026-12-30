@@ -447,6 +447,7 @@ def get_geospatial_map(
     near_lat: float | None = None,
     near_lon: float | None = None,
     radius_km: float | None = None,
+    allowed_project_ids: list[UUID] | None = None,
 ) -> GeospatialMapResponse:
     """Build RFC 7946 GeoJSON map features, spatial alerts, and regional summaries."""
     bbox = parse_bbox(raw_bbox) if raw_bbox else None
@@ -480,9 +481,13 @@ def get_geospatial_map(
             detail="near_lat and near_lon are required when radius_km is supplied.",
         )
 
-    all_projects = list(
-        db.scalars(select(Project).order_by(Project.created_at.desc())).all()
-    )
+    if allowed_project_ids is not None and not allowed_project_ids:
+        all_projects = []
+    else:
+        proj_stmt = select(Project).order_by(Project.created_at.desc())
+        if allowed_project_ids is not None:
+            proj_stmt = proj_stmt.where(Project.id.in_(allowed_project_ids))
+        all_projects = list(db.scalars(proj_stmt).all())
     if project_id is not None and all(p.id != project_id for p in all_projects):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Project not found."

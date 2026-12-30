@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, field_validator, model_validator
@@ -28,6 +28,54 @@ class Settings(BaseSettings):
     api_v1_prefix: str = Field(default="/api/v1", validation_alias="API_V1_PREFIX")
     log_level: str = Field(default="INFO", validation_alias="LOG_LEVEL")
     secret_key: str = Field(default="change-me", validation_alias="SECRET_KEY")
+    access_token_expire_minutes: int = Field(
+        default=30, ge=5, le=240, validation_alias="ACCESS_TOKEN_EXPIRE_MINUTES"
+    )
+    refresh_token_expire_days: int = Field(
+        default=14, ge=1, le=90, validation_alias="REFRESH_TOKEN_EXPIRE_DAYS"
+    )
+    password_reset_token_expire_minutes: int = Field(
+        default=30, ge=5, le=120, validation_alias="PASSWORD_RESET_TOKEN_EXPIRE_MINUTES"
+    )
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = Field(
+        default="HS256", validation_alias="JWT_ALGORITHM"
+    )
+    jwt_issuer: str = Field(default="terratrace-ai", validation_alias="JWT_ISSUER")
+    jwt_audience: str = Field(
+        default="terratrace-ai-api", validation_alias="JWT_AUDIENCE"
+    )
+    access_cookie_name: str = Field(
+        default="terratrace_access_token", validation_alias="ACCESS_COOKIE_NAME"
+    )
+    refresh_cookie_name: str = Field(
+        default="terratrace_refresh_token", validation_alias="REFRESH_COOKIE_NAME"
+    )
+    csrf_cookie_name: str = Field(
+        default="terratrace_csrf_token", validation_alias="CSRF_COOKIE_NAME"
+    )
+    cookie_secure: bool = Field(default=False, validation_alias="COOKIE_SECURE")
+    cookie_samesite: Literal["lax", "strict", "none"] = Field(
+        default="lax", validation_alias="COOKIE_SAMESITE"
+    )
+    cookie_domain: str | None = Field(default=None, validation_alias="COOKIE_DOMAIN")
+    password_min_length: int = Field(
+        default=10, ge=8, le=128, validation_alias="PASSWORD_MIN_LENGTH"
+    )
+    max_failed_login_attempts: int = Field(
+        default=5, ge=3, le=20, validation_alias="MAX_FAILED_LOGIN_ATTEMPTS"
+    )
+    account_lockout_minutes: int = Field(
+        default=15, ge=1, le=240, validation_alias="ACCOUNT_LOCKOUT_MINUTES"
+    )
+    auth_rate_limit_per_minute: int = Field(
+        default=30, ge=5, le=600, validation_alias="AUTH_RATE_LIMIT_PER_MINUTE"
+    )
+    max_json_body_bytes: int = Field(
+        default=2 * 1024 * 1024,
+        ge=65536,
+        le=50 * 1024 * 1024,
+        validation_alias="MAX_JSON_BODY_BYTES",
+    )
     database_url: str = Field(
         default="postgresql+psycopg://terratrace:change-me@localhost:5432/terratrace",
         validation_alias="DATABASE_URL",
@@ -183,11 +231,27 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_chunk_settings(self) -> "Settings":
-        """Ensure chunk overlap is strictly smaller than chunk size."""
+        """Ensure chunk overlap is strictly smaller than chunk size and security defaults hold."""
         if self.llm_chunk_overlap_chars >= self.llm_chunk_size_chars:
             raise ValueError(
                 "LLM_CHUNK_OVERLAP_CHARS must be smaller than LLM_CHUNK_SIZE_CHARS."
             )
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError(
+                "COOKIE_SECURE must be true when COOKIE_SAMESITE is 'none'."
+            )
+        if self.app_env.strip().lower() == "production":
+            key = self.secret_key.strip()
+            if not key or key == "change-me" or len(key) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be at least 32 non-default characters in production."
+                )
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production.")
+            if not self.cors_origins or "*" in self.cors_origins:
+                raise ValueError(
+                    "BACKEND_CORS_ORIGINS must explicitly list origins without '*' in production."
+                )
         return self
 
     @field_validator("cors_origins", mode="before")

@@ -405,16 +405,23 @@ def test_docx_prose_with_system_and_public_extracts_while_real_doctype_is_reject
             # Verify HTTP API returns clean structured JSON error (not stringified dict)
             from fastapi.testclient import TestClient
             from app.main import app
+            from tests.auth_helpers import create_test_auth_user
 
-            with TestClient(app) as client:
-                http_res = client.post(f"/api/v1/documents/{xxe_doc.id}/extract")
-                assert http_res.status_code == 422
-                err_body = http_res.json()
-                assert err_body["error"]["code"] == "DOCX_VALIDATION_FAILED"
-                assert (
-                    err_body["error"]["message"]
-                    == "DOCX document failed structural safety validation."
-                )
+            auth_user = create_test_auth_user(
+                db, role="administrator", project_ids=[project.id]
+            )
+            try:
+                with TestClient(app, headers=auth_user.headers) as client:
+                    http_res = client.post(f"/api/v1/documents/{xxe_doc.id}/extract")
+                    assert http_res.status_code == 422
+                    err_body = http_res.json()
+                    assert err_body["error"]["code"] == "DOCX_VALIDATION_FAILED"
+                    assert (
+                        err_body["error"]["message"]
+                        == "DOCX document failed structural safety validation."
+                    )
+            finally:
+                auth_user.cleanup(db)
         finally:
             delete_project(db, project.id)
             for path in tmp_path.iterdir():

@@ -27,6 +27,7 @@ from app.services import (
     evidence_job_manager,
 )
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_LIVE_OLLAMA_TESTS") != "1",
@@ -58,8 +59,11 @@ def test_real_ollama_qwen3_end_to_end_extraction_edit_and_review(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 llm_health = client.get("/api/v1/health/llm")
                 assert llm_health.status_code == 200
                 assert llm_health.json()["llm"]["model_available"] is True
@@ -134,6 +138,7 @@ def test_real_ollama_qwen3_end_to_end_extraction_edit_and_review(
                 assert persisted.human_edited is True
                 assert persisted.ai_extraction_snapshot is not None
         finally:
+            auth_user.cleanup(db)
             test_commitment_ids = [
                 row[0]
                 for row in db.query(Commitment.id)
@@ -182,6 +187,9 @@ def test_real_ollama_qwen3_phase5_evidence_matching_and_drift(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         doc_ids: list[UUID] = []
         comm_ids: list[UUID] = []
         ev_ids: list[UUID] = []
@@ -189,7 +197,7 @@ def test_real_ollama_qwen3_phase5_evidence_matching_and_drift(
         finding_ids: list[UUID] = []
         run_ids: list[UUID] = []
         try:
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 # 1. Upload & extract commitment doc
                 ec_up = client.post(
                     f"/api/v1/projects/{project_id}/documents",
@@ -320,6 +328,7 @@ def test_real_ollama_qwen3_phase5_evidence_matching_and_drift(
                 assert dash["evidence_verified"] >= 1
                 assert len(dash["timeline"]) >= 2
         finally:
+            auth_user.cleanup(db)
             if not comm_ids:
                 comm_ids = [
                     row[0]

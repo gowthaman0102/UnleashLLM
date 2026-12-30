@@ -5,9 +5,17 @@ from __future__ import annotations
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    AuthContext,
+    authorize_commitment_action,
+    authorize_document_action,
+    authorize_project_action,
+    get_current_auth,
+)
+from app.core.rbac import ROLE_STAKEHOLDER
 from app.db.session import get_db
 from app.schemas.commitment import (
     CommitmentDetailResponse,
@@ -41,9 +49,11 @@ router = APIRouter(tags=["commitments"])
 def start_commitment_extraction(
     document_id: UUID,
     reextract: bool = Query(default=False),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentExtractionRunResponse:
     """Initiate bounded AI environmental commitment extraction for an extracted document."""
+    authorize_document_action(db, auth, document_id, "commitments:extract")
     run = enqueue_commitment_extraction(db, document_id, reextract=reextract)
     return CommitmentExtractionRunResponse.from_run(run)
 
@@ -54,9 +64,11 @@ def start_commitment_extraction(
 )
 def get_document_commitment_runs(
     document_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentExtractionRunResponse]:
     """List AI commitment extraction runs for a document."""
+    authorize_document_action(db, auth, document_id, "commitments:read")
     runs = list_commitment_extraction_runs(db, document_id)
     return [CommitmentExtractionRunResponse.from_run(run) for run in runs]
 
@@ -68,9 +80,11 @@ def get_document_commitment_runs(
 def get_document_commitment_run(
     document_id: UUID,
     run_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentExtractionRunResponse:
     """Retrieve status and chunk progress for a specific AI commitment extraction run."""
+    authorize_document_action(db, auth, document_id, "commitments:read")
     run = get_commitment_extraction_run(db, document_id, run_id)
     return CommitmentExtractionRunResponse.from_run(run)
 
@@ -85,9 +99,24 @@ def get_document_commitments(
     review_status: CommitmentReviewStatus | None = Query(default=None),
     category: str | None = Query(default=None),
     run_id: UUID | None = Query(default=None),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentResponse]:
-    """List commitments extracted from a document."""
+    """List commitments extracted from a document (stakeholders see approved records only)."""
+    _, project_role = authorize_document_action(
+        db, auth, document_id, "commitments:read"
+    )
+    if project_role == ROLE_STAKEHOLDER:
+        if (
+            review_status is not None
+            and review_status != CommitmentReviewStatus.APPROVED
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Stakeholders may only view approved commitments.",
+            )
+        review_status = CommitmentReviewStatus.APPROVED
+        include_superseded = False
     rows = list_document_commitments(
         db,
         document_id,
@@ -114,9 +143,22 @@ def get_project_commitments(
     deadline_after: date | None = Query(default=None),
     document_id: UUID | None = Query(default=None),
     include_superseded: bool = Query(default=False),
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[CommitmentResponse]:
-    """List and filter environmental commitments across a project."""
+    """List and filter environmental commitments across an authorized project."""
+    _, project_role = authorize_project_action(db, auth, project_id, "commitments:read")
+    if project_role == ROLE_STAKEHOLDER:
+        if (
+            review_status is not None
+            and review_status != CommitmentReviewStatus.APPROVED
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Stakeholders may only view approved commitments.",
+            )
+        review_status = CommitmentReviewStatus.APPROVED
+        include_superseded = False
     rows = list_project_commitments(
         db,
         project_id,
@@ -139,9 +181,11 @@ def get_project_commitments(
 )
 def get_project_commitments_summary(
     project_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> ProjectCommitmentSummaryResponse:
     """Return real database counts of commitment candidates, review states, and failed jobs."""
+    authorize_project_action(db, auth, project_id, "commitments:read")
     return get_project_commitment_summary(db, project_id)
 
 
@@ -151,9 +195,11 @@ def get_project_commitments_summary(
 )
 def retrieve_commitment(
     commitment_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentDetailResponse:
     """Retrieve a commitment with its immutable AI baseline, review history, and source text."""
+    authorize_commitment_action(db, auth, commitment_id, "commitments:read")
     return get_commitment_detail(db, commitment_id)
 
 
@@ -164,9 +210,11 @@ def retrieve_commitment(
 def edit_commitment(
     commitment_id: UUID,
     data: CommitmentUpdate,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentDetailResponse:
     """Edit commitment fields while preserving the original AI extraction snapshot."""
+    authorize_commitment_action(db, auth, commitment_id, "commitments:write")
     return update_commitment(db, commitment_id, data)
 
 
@@ -177,7 +225,9 @@ def edit_commitment(
 def submit_commitment_review(
     commitment_id: UUID,
     data: CommitmentReviewRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> CommitmentDetailResponse:
     """Approve, reject, or mark a commitment as needing correction."""
-    return review_commitment(db, commitment_id, data)
+    authorize_commitment_action(db, auth, commitment_id, "commitments:review")
+    return review_commitment(db, commitment_id, data, reviewer_id=auth.user.id)

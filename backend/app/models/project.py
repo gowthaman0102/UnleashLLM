@@ -13,6 +13,7 @@ from app.db.base import Base
 from app.db.types import TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:
+    from app.models.auth import ProjectMembership
     from app.models.commitment import Commitment
     from app.models.document import Document
     from app.models.evidence import Evidence
@@ -74,5 +75,8 @@ class Project(UUIDMixin, TimestampMixin, Base):
         back_populates="project", cascade="all, delete-orphan"
     )
     reports: Mapped[list["Report"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    memberships: Mapped[list["ProjectMembership"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )

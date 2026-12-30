@@ -22,6 +22,7 @@ from app.services import commitment_job_manager
 from app.services.document_service import upload_document
 from app.services.extraction_service import extract_document
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -131,6 +132,9 @@ def test_end_to_end_extraction_persistence_review_edit_and_filtering(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
             doc_bytes = (
                 "Plant 5,000 native trees along the northern greenbelt by December 31, 2027.\n"
@@ -150,7 +154,7 @@ def test_end_to_end_extraction_persistence_review_edit_and_filtering(
             )
             extract_document(db, extracted_doc.id)
 
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 # Prerequisite check: unextracted document returns 422
                 prereq = client.post(
                     f"/api/v1/documents/{unextracted.id}/commitments/extract"
@@ -334,6 +338,7 @@ def test_end_to_end_extraction_persistence_review_edit_and_filtering(
                     >= 2
                 )
         finally:
+            auth_user.cleanup(db)
             test_commitment_ids = [
                 row[0]
                 for row in db.query(Commitment.id)
@@ -383,6 +388,9 @@ def test_failed_extraction_persists_no_commitments_sanitizes_error_and_allows_re
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
             doc_bytes = (
                 "Plant 5,000 native trees along the northern greenbelt by December 31, 2027.\n"
@@ -396,7 +404,7 @@ def test_failed_extraction_persists_no_commitments_sanitizes_error_and_allows_re
             )
             extract_document(db, doc.id)
 
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 failed_start = client.post(
                     f"/api/v1/documents/{doc.id}/commitments/extract"
                 )
@@ -437,6 +445,7 @@ def test_failed_extraction_persists_no_commitments_sanitizes_error_and_allows_re
                     == 2
                 )
         finally:
+            auth_user.cleanup(db)
             test_commitment_ids = [
                 row[0]
                 for row in db.query(Commitment.id)
@@ -487,6 +496,9 @@ def test_concurrent_extraction_conflict_and_stale_run_recovery(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         try:
             doc = upload_document(
                 db,
@@ -498,7 +510,7 @@ def test_concurrent_extraction_conflict_and_stale_run_recovery(
             )
             extract_document(db, doc.id)
 
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 first = client.post(f"/api/v1/documents/{doc.id}/commitments/extract")
                 assert first.status_code == 202
                 assert entered.wait(timeout=5)
@@ -536,6 +548,7 @@ def test_concurrent_extraction_conflict_and_stale_run_recovery(
                 assert db.query(Commitment).filter_by(document_id=doc.id).count() == 0
         finally:
             release.set()
+            auth_user.cleanup(db)
             delete_project(db, project_id)
             for path in tmp_path.iterdir():
                 path.unlink()

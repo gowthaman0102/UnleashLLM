@@ -7,6 +7,15 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    AuthContext,
+    authorize_evidence_action,
+    authorize_geospatial_site_action,
+    authorize_project_action,
+    get_accessible_project_ids,
+    get_current_auth,
+    require_permission,
+)
 from app.db.session import get_db
 from app.schemas.evidence import EvidenceResponse
 from app.schemas.geospatial import (
@@ -41,9 +50,13 @@ def retrieve_geospatial_map(
     near_lat: float | None = Query(default=None),
     near_lon: float | None = Query(default=None),
     radius_km: float | None = Query(default=None),
+    auth: AuthContext = Depends(require_permission("geospatial:read")),
     db: Session = Depends(get_db),
 ) -> GeospatialMapResponse:
-    """Return RFC 7946 GeoJSON map features, spatial alerts, and satellite integration status."""
+    """Return RFC 7946 GeoJSON map features, spatial alerts, and satellite status for accessible projects."""
+    if project_id is not None:
+        authorize_project_action(db, auth, project_id, "geospatial:read")
+    allowed_ids = get_accessible_project_ids(db, auth)
     return get_geospatial_map(
         db,
         project_id=project_id,
@@ -55,6 +68,7 @@ def retrieve_geospatial_map(
         near_lat=near_lat,
         near_lon=near_lon,
         radius_km=radius_km,
+        allowed_project_ids=allowed_ids,
     )
 
 
@@ -64,9 +78,11 @@ def retrieve_geospatial_map(
 )
 def list_sites_for_project(
     project_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> list[GeospatialSiteResponse]:
-    """List persisted geospatial sites and anchor distance metrics for a project."""
+    """List persisted geospatial sites and anchor distance metrics for an authorized project."""
+    authorize_project_action(db, auth, project_id, "geospatial:read")
     return list_project_sites(db, project_id)
 
 
@@ -78,9 +94,11 @@ def list_sites_for_project(
 def create_site_for_project(
     project_id: UUID,
     data: GeospatialSiteCreate,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> GeospatialSiteResponse:
-    """Create a validated geospatial site for a project."""
+    """Create a validated geospatial site for an authorized project."""
+    authorize_project_action(db, auth, project_id, "geospatial:write")
     return create_geospatial_site(db, project_id, data)
 
 
@@ -91,9 +109,11 @@ def create_site_for_project(
 def update_site(
     site_id: UUID,
     data: GeospatialSiteUpdate,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> GeospatialSiteResponse:
-    """Partially update a geospatial site."""
+    """Partially update an authorized geospatial site."""
+    authorize_geospatial_site_action(db, auth, site_id, "geospatial:write")
     return update_geospatial_site(db, site_id, data)
 
 
@@ -104,9 +124,11 @@ def update_site(
 def review_site(
     site_id: UUID,
     request: GeospatialSiteReviewRequest,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> GeospatialSiteResponse:
     """Record human verification or dispute decision on a geospatial site."""
+    authorize_geospatial_site_action(db, auth, site_id, "geospatial:review")
     return review_geospatial_site(db, site_id, request)
 
 
@@ -116,9 +138,11 @@ def review_site(
 )
 def remove_site(
     site_id: UUID,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Delete a geospatial site."""
+    """Delete an authorized geospatial site."""
+    authorize_geospatial_site_action(db, auth, site_id, "geospatial:write")
     delete_geospatial_site(db, site_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -130,7 +154,9 @@ def remove_site(
 def patch_evidence_coordinates(
     evidence_id: UUID,
     data: EvidenceCoordinatesUpdate,
+    auth: AuthContext = Depends(get_current_auth),
     db: Session = Depends(get_db),
 ) -> EvidenceResponse:
-    """Attach or clear validated WGS84 coordinates on an evidence record."""
+    """Attach or clear validated WGS84 coordinates on an authorized evidence record."""
+    authorize_evidence_action(db, auth, evidence_id, "evidence:write")
     return update_evidence_coordinates(db, evidence_id, data)

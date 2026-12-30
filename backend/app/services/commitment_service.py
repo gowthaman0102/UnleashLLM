@@ -350,7 +350,11 @@ def update_commitment(
 
 
 def review_commitment(
-    db: Session, commitment_id: UUID, data: CommitmentReviewRequest
+    db: Session,
+    commitment_id: UUID,
+    data: CommitmentReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> CommitmentDetailResponse:
     """Record a human review decision and audit trail entry for a commitment."""
     commitment = _get_commitment_or_404(db, commitment_id)
@@ -366,6 +370,7 @@ def review_commitment(
         Review(
             reviewable_type="commitment",
             reviewable_id=commitment.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -373,6 +378,7 @@ def review_commitment(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"commitment.review.{data.decision}",
             entity_type="commitment",
             entity_id=commitment.id,

@@ -12,6 +12,7 @@ import {
   fetchExtractionRunPages,
   fetchExtractionRuns,
   fetchProjectDocuments,
+  getDocumentDownloadUrl,
   uploadProjectDocument,
 } from "@/lib/api";
 import type {
@@ -413,6 +414,12 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
                   >
                     Preview/history
                   </Button>
+                  <a
+                    href={getDocumentDownloadUrl(document.id)}
+                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#b8cbc5] bg-white px-3 text-xs font-semibold text-[#12372a] hover:bg-[#edf4f1]"
+                  >
+                    Download
+                  </a>
                   <Button
                     type="button"
                     variant="secondary"

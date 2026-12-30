@@ -93,7 +93,11 @@ def create_amendment(
 
 
 def review_amendment(
-    db: Session, amendment_id: UUID, data: CommitmentAmendmentReviewRequest
+    db: Session,
+    amendment_id: UUID,
+    data: CommitmentAmendmentReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> CommitmentAmendment:
     amendment = db.get(CommitmentAmendment, amendment_id)
     if amendment is None:
@@ -117,6 +121,7 @@ def review_amendment(
         Review(
             reviewable_type="commitment_amendment",
             reviewable_id=amendment.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -124,6 +129,7 @@ def review_amendment(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"commitment_amendment.review.{data.decision}",
             entity_type="commitment_amendment",
             entity_id=amendment.id,

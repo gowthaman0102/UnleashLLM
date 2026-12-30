@@ -21,6 +21,7 @@ from app.schemas.project import ProjectCreate, ProjectUpdate
 from app.services.document_service import upload_document
 from app.services.geospatial_service import haversine_km, parse_bbox
 from app.services.project_service import create_project, delete_project, update_project
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -85,6 +86,7 @@ def test_geospatial_sites_evidence_tagging_and_geojson_map(
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
 
     created_projects: list[UUID] = []
+    auth_user = None
     try:
         with SessionLocal() as db:
             p1 = create_project(
@@ -158,7 +160,10 @@ def test_geospatial_sites_evidence_tagging_and_geojson_map(
             db.add_all([comm, other_comm, ev])
             db.commit()
 
-            with TestClient(app) as client:
+            auth_user = create_test_auth_user(
+                db, role="administrator", project_ids=created_projects
+            )
+            with TestClient(app, headers=auth_user.headers) as client:
                 # 1. Cross-project commitment reference is rejected (422)
                 cross_res = client.post(
                     f"/api/v1/projects/{p1.id}/sites",
@@ -338,5 +343,7 @@ def test_geospatial_sites_evidence_tagging_and_geojson_map(
                 )
     finally:
         with SessionLocal() as cleanup_db:
+            if auth_user is not None:
+                auth_user.cleanup(cleanup_db)
             for pid in created_projects:
                 delete_project(cleanup_db, pid)

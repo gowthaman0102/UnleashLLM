@@ -345,7 +345,11 @@ def create_evidence_assessment(
 
 
 def review_evidence(
-    db: Session, evidence_id: UUID, data: EvidenceReviewRequest
+    db: Session,
+    evidence_id: UUID,
+    data: EvidenceReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> EvidenceDetailResponse:
     item = _get_evidence_or_404(db, evidence_id)
     previous_status = item.review_status
@@ -359,6 +363,7 @@ def review_evidence(
         Review(
             reviewable_type="evidence",
             reviewable_id=item.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -366,6 +371,7 @@ def review_evidence(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"evidence.review.{data.decision}",
             entity_type="evidence",
             entity_id=item.id,
@@ -382,7 +388,11 @@ def review_evidence(
 
 
 def review_evidence_assessment(
-    db: Session, assessment_id: UUID, data: EvidenceReviewRequest
+    db: Session,
+    assessment_id: UUID,
+    data: EvidenceReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> EvidenceAssessmentResponse:
     assessment = db.get(EvidenceAssessment, assessment_id)
     if assessment is None:
@@ -398,6 +408,7 @@ def review_evidence_assessment(
         Review(
             reviewable_type="evidence_assessment",
             reviewable_id=assessment.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -405,6 +416,7 @@ def review_evidence_assessment(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"evidence_assessment.review.{data.decision}",
             entity_type="evidence_assessment",
             entity_id=assessment.id,

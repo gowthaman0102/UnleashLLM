@@ -26,6 +26,7 @@ from app.services.evidence_extraction_engine import (
 )
 from app.services.extraction_service import extract_document
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -436,6 +437,9 @@ def test_evidence_extraction_api_persistence_retry_edit_assessment_review_and_re
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         doc_ids: list[UUID] = []
         evidence_ids: list[UUID] = []
         assessment_ids: list[UUID] = []
@@ -466,7 +470,7 @@ def test_evidence_extraction_api_persistence_retry_edit_assessment_review_and_re
             doc_ids.append(ev_doc.id)
             extract_document(db, ev_doc.id)
 
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 # Prerequisite check -> 422 on unextracted doc
                 prereq = client.post(
                     f"/api/v1/documents/{unextracted.id}/evidence/extract"
@@ -632,6 +636,7 @@ def test_evidence_extraction_api_persistence_retry_edit_assessment_review_and_re
                 )
                 evidence_ids = [UUID(e["id"]) for e in all_ev_after]
         finally:
+            auth_user.cleanup(db)
             delete_project(db, project_id)
             if doc_ids:
                 db.query(AuditEvent).filter(

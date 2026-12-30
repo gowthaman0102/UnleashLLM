@@ -232,7 +232,11 @@ def create_manual_match(
 
 
 def review_match(
-    db: Session, match_id: UUID, data: MatchReviewRequest
+    db: Session,
+    match_id: UUID,
+    data: MatchReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> CommitmentEvidenceMatchResponse:
     match = db.execute(
         select(CommitmentEvidenceMatch)
@@ -263,6 +267,7 @@ def review_match(
         Review(
             reviewable_type="commitment_evidence_match",
             reviewable_id=match.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -270,6 +275,7 @@ def review_match(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"commitment_evidence_match.review.{data.decision}",
             entity_type="commitment_evidence_match",
             entity_id=match.id,
@@ -359,7 +365,11 @@ def list_project_findings(
 
 
 def review_finding(
-    db: Session, finding_id: UUID, data: FindingReviewRequest
+    db: Session,
+    finding_id: UUID,
+    data: FindingReviewRequest,
+    *,
+    reviewer_id: UUID | None = None,
 ) -> FindingResponse:
     finding = db.get(Finding, finding_id)
     if finding is None:
@@ -401,6 +411,7 @@ def review_finding(
         Review(
             reviewable_type="finding",
             reviewable_id=finding.id,
+            reviewer_id=reviewer_id,
             decision=data.decision,
             status="completed",
             comments=data.comments,
@@ -408,6 +419,7 @@ def review_finding(
     )
     db.add(
         AuditEvent(
+            actor_id=reviewer_id,
             action=f"finding.review.{data.decision}",
             entity_type="finding",
             entity_id=finding.id,

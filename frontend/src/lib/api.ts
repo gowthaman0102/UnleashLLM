@@ -1,4 +1,22 @@
 import type {
+  AdminPasswordResetIssue,
+  AuthAuditEvent,
+  AuthSessionResponse,
+  ChangePasswordPayload,
+  ForgotPasswordPayload,
+  ForgotPasswordResponse,
+  LoginPayload,
+  PermissionDefinition,
+  ProfileUpdatePayload,
+  ProjectMember,
+  ProjectMemberCreatePayload,
+  RegisterPayload,
+  ResetPasswordPayload,
+  RoleDefinition,
+  UserPublic,
+  UserSessionInfo,
+} from "@/types/auth";
+import type {
   AnalyticsFilters,
   PortfolioAnalyticsResponse,
 } from "@/types/analytics";
@@ -73,6 +91,121 @@ import type {
 } from "@/types/accountability";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
+const CSRF_COOKIE_NAME = "terratrace_csrf_token";
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const AUTH_BYPASS_REFRESH_PATHS = new Set([
+  "/api/v1/auth/login",
+  "/api/v1/auth/register",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/forgot-password",
+  "/api/v1/auth/reset-password",
+]);
+
+let memoryCsrfToken: string | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function setMemoryCsrfToken(token: string | null): void {
+  memoryCsrfToken = token;
+}
+
+function readCookieValue(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const encodedPrefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(encodedPrefix)) {
+      return decodeURIComponent(trimmed.slice(encodedPrefix.length));
+    }
+  }
+  return null;
+}
+
+function resolveCsrfToken(): string | null {
+  return readCookieValue(CSRF_COOKIE_NAME) ?? memoryCsrfToken;
+}
+
+function buildHeaders(options: RequestInit): Record<string, string> {
+  const merged: Record<string, string> = {
+    Accept: "application/json",
+  };
+  if (options.headers) {
+    if (options.headers instanceof Headers) {
+      options.headers.forEach((value, key) => {
+        merged[key] = value;
+      });
+    } else if (Array.isArray(options.headers)) {
+      for (const [key, value] of options.headers) {
+        merged[key] = value;
+      }
+    } else {
+      Object.assign(merged, options.headers);
+    }
+  }
+  const method = (options.method ?? "GET").toUpperCase();
+  if (MUTATING_METHODS.has(method)) {
+    const csrfToken = resolveCsrfToken();
+    if (csrfToken && !merged["X-CSRF-Token"]) {
+      merged["X-CSRF-Token"] = csrfToken;
+    }
+  }
+  return merged;
+}
+
+async function attemptSilentRefresh(): Promise<boolean> {
+  if (typeof fetch !== "function") {
+    return false;
+  }
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const headers: Record<string, string> = { Accept: "application/json" };
+        const csrfToken = resolveCsrfToken();
+        if (csrfToken) {
+          headers["X-CSRF-Token"] = csrfToken;
+        }
+        const res = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+          headers,
+        });
+        if (!res.ok) {
+          return false;
+        }
+        const body = (await res.json()) as Partial<AuthSessionResponse>;
+        if (body?.csrf_token) {
+          memoryCsrfToken = body.csrf_token;
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
+function notifyAuthExpired(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("terratrace:auth-expired"));
+  }
+}
 
 export function getApiBaseUrl(): string {
   return (
@@ -84,24 +217,40 @@ export function getApiBaseUrl(): string {
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
+  allowRetry = true,
 ): Promise<T> {
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
-    headers: {
-      Accept: "application/json",
-      ...options.headers,
-    },
+    credentials: options.credentials ?? "include",
+    headers: buildHeaders(options),
   });
+
+  if (
+    response.status === 401 &&
+    allowRetry &&
+    !AUTH_BYPASS_REFRESH_PATHS.has(path)
+  ) {
+    const refreshed = await attemptSilentRefresh();
+    if (refreshed) {
+      return apiRequest<T>(path, options, false);
+    }
+    if (path !== "/api/v1/auth/me") {
+      notifyAuthExpired();
+    }
+  }
+
   if (!response.ok) {
     let message = `API request failed with status ${response.status}`;
+    let errorCode: string | undefined;
     if (typeof response.json === "function") {
       try {
         const body = (await response.json()) as {
-          error?: { message?: string };
-          detail?: string | { message?: string };
+          error?: { code?: string; message?: string };
+          detail?: string | { code?: string; message?: string };
         };
         if (body?.error?.message) {
           message = body.error.message;
+          errorCode = body.error.code;
         } else if (typeof body?.detail === "string") {
           message = body.detail;
         } else if (
@@ -110,12 +259,13 @@ export async function apiRequest<T>(
           body.detail.message
         ) {
           message = body.detail.message;
+          errorCode = body.detail.code;
         }
       } catch {
         // Ignore parse failures on non-JSON error payloads
       }
     }
-    throw new Error(message);
+    throw new ApiError(message, response.status, errorCode);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -791,4 +941,211 @@ export function getReportDownloadUrl(
   format: ReportExportFormat,
 ): string {
   return `${getApiBaseUrl()}/api/v1/reports/${reportId}/download/${format}`;
+}
+
+export function getDocumentDownloadUrl(documentId: string): string {
+  return `${getApiBaseUrl()}/api/v1/documents/${documentId}/download`;
+}
+
+export function registerAccount(data: RegisterPayload): Promise<UserPublic> {
+  return apiRequest<UserPublic>("/api/v1/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function loginAccount(
+  data: LoginPayload,
+): Promise<AuthSessionResponse> {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  setMemoryCsrfToken(res.csrf_token);
+  return res;
+}
+
+export async function refreshSession(): Promise<AuthSessionResponse> {
+  const res = await apiRequest<AuthSessionResponse>("/api/v1/auth/refresh", {
+    method: "POST",
+  });
+  setMemoryCsrfToken(res.csrf_token);
+  return res;
+}
+
+export async function logoutAccount(): Promise<void> {
+  try {
+    await apiRequest<void>("/api/v1/auth/logout", { method: "POST" });
+  } finally {
+    setMemoryCsrfToken(null);
+  }
+}
+
+export function fetchCurrentUser(): Promise<UserPublic> {
+  return fetchJson<UserPublic>("/api/v1/auth/me");
+}
+
+export function updateCurrentProfile(
+  data: ProfileUpdatePayload,
+): Promise<UserPublic> {
+  return apiRequest<UserPublic>("/api/v1/auth/me", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function changeOwnPassword(
+  data: ChangePasswordPayload,
+): Promise<AuthSessionResponse> {
+  const res = await apiRequest<AuthSessionResponse>(
+    "/api/v1/auth/change-password",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+  setMemoryCsrfToken(res.csrf_token);
+  return res;
+}
+
+export function requestPasswordReset(
+  data: ForgotPasswordPayload,
+): Promise<ForgotPasswordResponse> {
+  return apiRequest<ForgotPasswordResponse>("/api/v1/auth/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function resetPasswordWithToken(
+  data: ResetPasswordPayload,
+): Promise<void> {
+  return apiRequest<void>("/api/v1/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function fetchOwnSessions(): Promise<UserSessionInfo[]> {
+  return fetchJson<UserSessionInfo[]>("/api/v1/auth/sessions");
+}
+
+export function revokeOwnSession(sessionId: string): Promise<UserSessionInfo> {
+  return apiRequest<UserSessionInfo>(
+    `/api/v1/auth/sessions/${sessionId}/revoke`,
+    { method: "POST" },
+  );
+}
+
+export function fetchProjectMembers(
+  projectId: string,
+): Promise<ProjectMember[]> {
+  return fetchJson<ProjectMember[]>(`/api/v1/projects/${projectId}/members`);
+}
+
+export function assignProjectMember(
+  projectId: string,
+  data: ProjectMemberCreatePayload,
+): Promise<ProjectMember> {
+  return apiRequest<ProjectMember>(`/api/v1/projects/${projectId}/members`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function removeProjectMember(
+  projectId: string,
+  userId: string,
+): Promise<void> {
+  return apiRequest<void>(`/api/v1/projects/${projectId}/members/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchAdminUsers(params?: {
+  search?: string;
+  role?: string;
+  is_active?: boolean;
+}): Promise<UserPublic[]> {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set("search", params.search);
+  if (params?.role) qs.set("role", params.role);
+  if (typeof params?.is_active === "boolean") {
+    qs.set("is_active", String(params.is_active));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return fetchJson<UserPublic[]>(`/api/v1/admin/users${suffix}`);
+}
+
+export function updateAdminUserRoles(
+  userId: string,
+  roles: string[],
+): Promise<UserPublic> {
+  return apiRequest<UserPublic>(`/api/v1/admin/users/${userId}/roles`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ roles }),
+  });
+}
+
+export function updateAdminUserStatus(
+  userId: string,
+  isActive: boolean,
+  reason?: string,
+): Promise<UserPublic> {
+  return apiRequest<UserPublic>(`/api/v1/admin/users/${userId}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ is_active: isActive, reason: reason || null }),
+  });
+}
+
+export function issueAdminUserPasswordReset(
+  userId: string,
+): Promise<AdminPasswordResetIssue> {
+  return apiRequest<AdminPasswordResetIssue>(
+    `/api/v1/admin/users/${userId}/password-reset-token`,
+    { method: "POST" },
+  );
+}
+
+export function fetchAdminRoles(): Promise<RoleDefinition[]> {
+  return fetchJson<RoleDefinition[]>("/api/v1/admin/roles");
+}
+
+export function fetchAdminPermissions(): Promise<PermissionDefinition[]> {
+  return fetchJson<PermissionDefinition[]>("/api/v1/admin/permissions");
+}
+
+export function fetchAdminSessions(activeOnly = true): Promise<UserSessionInfo[]> {
+  return fetchJson<UserSessionInfo[]>(
+    `/api/v1/admin/sessions?active_only=${String(activeOnly)}`,
+  );
+}
+
+export function revokeAdminSession(
+  sessionId: string,
+): Promise<UserSessionInfo> {
+  return apiRequest<UserSessionInfo>(
+    `/api/v1/admin/sessions/${sessionId}/revoke`,
+    { method: "POST" },
+  );
+}
+
+export function fetchAdminAuditEvents(params?: {
+  event_type?: string;
+  outcome?: string;
+}): Promise<AuthAuditEvent[]> {
+  const qs = new URLSearchParams();
+  if (params?.event_type) qs.set("event_type", params.event_type);
+  if (params?.outcome) qs.set("outcome", params.outcome);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return fetchJson<AuthAuditEvent[]>(`/api/v1/admin/audit-events${suffix}`);
 }

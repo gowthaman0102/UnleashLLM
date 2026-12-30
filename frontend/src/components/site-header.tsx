@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { Logo } from "@/components/logo";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const { user, logout, hasPermission } = useAuth();
   return (
     <header className="sticky top-0 z-40 border-b border-[#d8e3df] bg-[#f7faf8]/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
@@ -20,19 +22,55 @@ export function SiteHeader() {
         >
           <span aria-hidden="true">Menu</span>
         </button>
-        <nav className="hidden items-center gap-8 text-sm font-medium text-[#517166] md:flex">
+        <nav className="hidden items-center gap-6 text-sm font-medium text-[#517166] md:flex">
           <Link href="/#platform" className="hover:text-[#12372a]">
             Platform
           </Link>
           <Link href="/#principles" className="hover:text-[#12372a]">
             Principles
           </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-lg bg-[#12372a] px-4 py-2 text-white hover:bg-[#0b2a20]"
-          >
-            Open dashboard
-          </Link>
+          {user ? (
+            <>
+              <Link href="/profile" className="hover:text-[#12372a]">
+                {user.full_name} ({user.role.replace("_", " ")})
+              </Link>
+              {hasPermission("users:read") && (
+                <Link href="/admin" className="hover:text-[#12372a]">
+                  Admin
+                </Link>
+              )}
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-[#12372a] px-4 py-2 text-white hover:bg-[#0b2a20]"
+              >
+                Open dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  void logout();
+                }}
+                className="rounded-lg border border-[#b8cbc5] px-3 py-2 text-xs font-semibold text-[#12372a] hover:bg-white"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className="hover:text-[#12372a]">
+                Sign in
+              </Link>
+              <Link href="/register" className="hover:text-[#12372a]">
+                Register
+              </Link>
+              <Link
+                href="/dashboard"
+                className="rounded-lg bg-[#12372a] px-4 py-2 text-white hover:bg-[#0b2a20]"
+              >
+                Open dashboard
+              </Link>
+            </>
+          )}
         </nav>
       </div>
       {open && (
@@ -44,9 +82,43 @@ export function SiteHeader() {
             <Link href="/#principles" onClick={() => setOpen(false)}>
               Principles
             </Link>
-            <Link href="/dashboard" onClick={() => setOpen(false)}>
-              Open dashboard
-            </Link>
+            {user ? (
+              <>
+                <Link href="/profile" onClick={() => setOpen(false)}>
+                  Profile ({user.role.replace("_", " ")})
+                </Link>
+                {hasPermission("users:read") && (
+                  <Link href="/admin" onClick={() => setOpen(false)}>
+                    Administration
+                  </Link>
+                )}
+                <Link href="/dashboard" onClick={() => setOpen(false)}>
+                  Open dashboard
+                </Link>
+                <button
+                  type="button"
+                  className="text-left text-[#9a3f28]"
+                  onClick={() => {
+                    setOpen(false);
+                    void logout();
+                  }}
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setOpen(false)}>
+                  Sign in
+                </Link>
+                <Link href="/register" onClick={() => setOpen(false)}>
+                  Register
+                </Link>
+                <Link href="/dashboard" onClick={() => setOpen(false)}>
+                  Open dashboard
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       )}

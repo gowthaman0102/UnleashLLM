@@ -421,9 +421,19 @@ def build_project_accountability_dashboard(
 
 def build_global_accountability_summary(
     db: Session,
+    *,
+    allowed_project_ids: list[UUID] | None = None,
 ) -> GlobalAccountabilitySummaryResponse:
-    """Aggregate real accountability counters across all projects."""
-    projects = list(db.execute(select(Project.id)).scalars().all())
+    """Aggregate real accountability counters across authorized projects."""
+    stmt = select(Project.id)
+    if allowed_project_ids is not None:
+        if not allowed_project_ids:
+            projects: list[UUID] = []
+        else:
+            stmt = stmt.where(Project.id.in_(allowed_project_ids))
+            projects = list(db.execute(stmt).scalars().all())
+    else:
+        projects = list(db.execute(stmt).scalars().all())
     approved_total = 0
     pending_commitments = 0
     evidence_total = 0

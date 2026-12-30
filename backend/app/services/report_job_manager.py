@@ -412,13 +412,41 @@ def list_reports(
     language: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    allowed_project_ids: list[UUID] | None = None,
+    include_portfolio: bool = True,
+    stakeholder_only_project_ids: list[UUID] | None = None,
 ) -> list[Report]:
-    """List persisted reports filtered by project, type, status, and language."""
+    """List persisted reports scoped to authorized projects and stakeholder completion constraints."""
+    from sqlalchemy import and_, or_
+
     stmt = (
         select(Report)
         .options(selectinload(Report.project))
         .order_by(Report.created_at.desc(), Report.version.desc())
     )
+    if allowed_project_ids is not None:
+        clauses = []
+        if allowed_project_ids:
+            clauses.append(Report.project_id.in_(allowed_project_ids))
+        if include_portfolio:
+            clauses.append(Report.project_id.is_(None))
+        if not clauses:
+            return []
+        stmt = stmt.where(or_(*clauses))
+    elif not include_portfolio:
+        stmt = stmt.where(Report.project_id.is_not(None))
+
+    if stakeholder_only_project_ids:
+        stmt = stmt.where(
+            or_(
+                Report.project_id.not_in(stakeholder_only_project_ids),
+                and_(
+                    Report.project_id.in_(stakeholder_only_project_ids),
+                    Report.status == "completed",
+                ),
+            )
+        )
+
     if project_id is not None:
         stmt = stmt.where(Report.project_id == project_id)
     if report_type:

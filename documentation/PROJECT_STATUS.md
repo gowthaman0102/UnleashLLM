@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 23:26 IST
+Last updated: 2026-12-30 23:54 IST
 
 ## Current phase
 
-Phase 7 — Reports and Stakeholder Communication — complete and verified against PostgreSQL 18 (`20261230_0011 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+Phase 8 — Authentication and Security — complete and verified against PostgreSQL 18 (`20261230_0012 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
 
 ## Repository state
 
@@ -12,7 +12,7 @@ Phase 7 — Reports and Stakeholder Communication — complete and verified agai
 - Git repository: local clone on `main`
 - Target remote: `https://github.com/gowthaman0102/UnleashLLM`
 - Current branch: `main`
-- Alembic revision: `20261230_0011 (head)`
+- Alembic revision: `20261230_0012 (head)`
 - Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
 - Phase 3 DOCX extraction repair: fixed `DTD_ENTITY` false positive on prose `"system"`/`"public"`, Windows supervisor exception preservation/error taxonomy, 64-bit Win32 `ctypes` `wintypes` signatures, Windows worker exit detection, relative `extraction_temp_dir` alignment, and temp cleanup ordering; verified live on existing project/DOCX and `qwen3:4b`.
 
@@ -122,12 +122,19 @@ Phase 7 — Reports and Stakeholder Communication — complete and verified agai
 - Report engine & bilingual exporters: Implemented `report_data_builder.py` (all 8 report scopes, deterministic overdue detection, source-document/page/quote/audit provenance, epistemic distinction badges), `report_translations.py` (English `en` and Tamil `ta`), `report_summary_service.py` (deterministic template + optional local `qwen3:4b` summary with automatic fallback), `report_pdf_renderer.py` (CSP-sandboxed Chromium HarfBuzz Tamil/English A4 layout + repeated table headers + pagination + PyMuPDF `Story` fallback), `report_export_service.py` (UTF-8 BOM formula-sanitized CSV & JSON), and `report_job_manager.py` (bounded worker pool + startup orphaned job recovery + artifact cleanup).
 - Reports API & Frontend UI (`/reports`): Added `/api/v1/reports` create (`202`), list/filter, detail, status polling, versioned regenerate, delete, `/download/{pdf|csv|json}`, `/export/csv`, `/export/json`; built Next.js `/reports` workspace (`reports-workspace.tsx`), sidebar link, `/dashboard` shortcut, and `/projects/[id]` integration.
 
+## Phase 8 implementation
+
+- Dependencies & Security Settings (`backend/requirements.txt`, `core/config.py`, `.env.example`): Pinned `argon2-cffi==25.1.0` and `PyJWT==2.15.1`; added JWT, cookie, CSRF, password policy, lockout, rate-limit, and JSON request-size configuration plus fail-fast production validators rejecting default secrets, insecure cookies, or wildcard CORS.
+- Migration `20261230_0012`: Extended `users` (`failed_login_attempts`, `locked_until`, `password_changed_at`, `token_version`) and created `roles`, `permissions`, `role_permissions`, `user_roles`, `project_memberships`, `user_sessions`, `password_reset_tokens`, and `auth_audit_events` seeded deterministically with `4` system roles, `37` permissions, and `87` role-permission links.
+- Auth, RBAC & Project Isolation (`core/security.py`, `core/rbac.py`, `core/rate_limiter.py`, `core/middleware.py`, `api/deps.py`, `services/auth_service.py`, `services/admin_service.py`, `api/v1/auth.py`, `api/v1/admin.py`, `app/cli.py`): Implemented registration, login, HTTP-only SameSite cookies + double-submit CSRF, rotating refresh tokens with family reuse revocation, logout invalidation, profile/password rotation, forgot/reset password, brute-force lockout, sliding-window rate limits, administrator governance, non-hardcoded `create-admin` CLI, and project-scoped access + secure `GET /documents/{id}/download` enforcement across all Phases 1–8 routes.
+- Frontend Security UI (`frontend/src/app/login|register|forgot-password|reset-password|profile|admin|unauthorized`, `auth-provider.tsx`, `dashboard-shell.tsx`, `site-header.tsx`, `project-members-panel.tsx`, `lib/api.ts`, `next.config.ts`): Implemented `credentials: "include"` + CSRF header requests, 401 silent refresh + session-expired gating, 403 access-denied UI, role-aware nav, admin governance console, project team membership controls, and HTTP security headers (`23` Next.js production routes).
+
 ## Tested vs. unverified / remaining limitations
 
-- **Verified live:** PostgreSQL 18 (`20261230_0011`), local `qwen3:4b` extraction/matching and bilingual Tamil/English AI report summaries (`2 passed` integration tests + live HTTP E2E), deterministic backend & API regression (`70 passed, 2 skipped`), isolated-schema Alembic `0001 -> 0011 -> 0010 -> 0011` cycle preserving pre-existing `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), frontend Vitest (`56 passed` across `17` files), ESLint (`0` errors), Next.js `16.5.3` production `next build` (`16` static/partial pages), and live FastAPI + Next.js + PostgreSQL + `qwen3:4b` E2E verification with clean teardown.
-- **Verified in mocked/component suites:** Browser DOM interactions, polling UI, and WebGL fallback viewport via Vitest/RTL (`56` tests) rather than interactive Chromium browser UI automation.
-- **Remaining limitations:** No authentication/RBAC (Phase 8); no satellite/Sentinel-2/NDVI remote-sensing pipeline (explicitly labeled `"unavailable"`); Chromium `chromium_skia` PDF renderer provides full `ToUnicode` Tamil searchability while headless-less hosts fall back to `pymupdf_story` (visual Tamil OK, limited ligature `ToUnicode` extraction); no OCR for image-only PDFs or vector/RAG retrieval; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
+- **Verified live:** PostgreSQL 18 (`20261230_0012`), Alembic isolated `0001 -> 0012 -> 0011 -> 0012` upgrade/downgrade cycle preserving pre-existing `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), deterministic & API security suite (`75 passed, 2 skipped` across 77 backend tests), live Ollama `qwen3:4b` Phase 4–5 authenticated integration (`2 passed` in `47.43s`), Ruff format/lint & `compileall`, frontend Vitest (`63 passed` across `18` files), ESLint (`0` errors), `tsc --noEmit` (`0` errors), Next.js `16.5.3` production `next build` (`23/23` routes), and full 16-step live PostgreSQL + FastAPI + Next.js E2E verification across all 4 roles, cross-user 403 isolation, file downloads, session revocation, and logout invalidation with 100% synthetic cleanup.
+- **Verified in mocked/component suites:** Browser DOM flows via Vitest + React Testing Library (`63` tests) rather than an interactive Playwright/Chromium login session test.
+- **Remaining limitations:** Outbound email/SMTP delivery for forgot-password flows is not wired yet (uses delivery hook + admin recovery token issuance without public token disclosure); rate limiter stores buckets in process memory cleanly for single-instance deployment (external backing required for multi-worker horizontal scaling in Phase 9); Docker/CI deployment, HTTPS reverse proxy, OCR, and satellite remote-sensing (`"unavailable"`) belong to later/separate scopes.
 
 ## Next phase
 
-Phase 8 — Authentication and Security (when started).
+Phase 9 — Integration and Deployment (progress: 8/10 roadmap phases complete — Phases 0–8 done, Phases 9–10 remaining).

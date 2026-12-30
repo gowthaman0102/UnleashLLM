@@ -61,6 +61,7 @@ def upload_document(
     reporting_period_start: date | None = None,
     reporting_period_end: date | None = None,
     description: str | None = None,
+    created_by_id: UUID | None = None,
 ) -> Document:
     """Validate, store, and persist an uploaded document with role/evidence metadata."""
     if db.get(Project, project_id) is None:
@@ -87,6 +88,7 @@ def upload_document(
         reporting_period_end=reporting_period_end,
         description=cleaned_description or None,
         status="uploaded",
+        created_by_id=created_by_id,
     )
     try:
         db.add(document)

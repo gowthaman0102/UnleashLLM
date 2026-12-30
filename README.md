@@ -8,7 +8,7 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 5 — Evidence and Accountability (Stages 5.1–5.7) is complete. Phase 3 project management, secure document uploads, PDF/TXT/DOCX text extraction, and Phase 4 commitment extraction remain operational.
+Phase 8 — Authentication and Security — is complete alongside Phases 1–7 (`projects`, `documents`, AI `commitments`, `evidence`, `accountability`, `analytics`, `geospatial`, bilingual `reports`, and RBAC `auth`/`admin`).
 
 ## Planned architecture
 
@@ -238,6 +238,36 @@ Phase 7 adds persistent, versioned, bilingual (English `en` and Tamil `ta`) stak
 - Identical duplicate monitoring reports uploaded for the same period and location will sum cumulatively in deterministic shortfall checks unless a human reviewer rejects the duplicate evidence item.
 - Strict verbatim source-quote provenance verification rejects AI candidates when the local model paraphrases or reorders source sentences instead of quoting verbatim.
 - Real LLM extraction, matching, and optional AI report narratives require `ollama serve` running locally on port `11434` with `qwen3:4b` installed.
+
+### Phase 8: Authentication and Security
+
+Phase 8 secures the platform with Argon2id password hashing, JWT + HTTP-only SameSite cookies, CSRF protection, refresh-token rotation with reuse detection, RBAC, project-level authorization, security headers, rate limiting, and audit trails (`20261230_0012`):
+
+- **Roles & Permissions (`app/core/rbac.py`, `app/models/auth.py`):** Seeds `administrator`, `project_owner`, `reviewer`, and `stakeholder` alongside `37` granular permission codes and `87` role-permission mappings across `roles`, `permissions`, `role_permissions`, `user_roles`, `project_memberships`, `user_sessions`, `password_reset_tokens`, and `auth_audit_events`.
+- **Authentication & Recovery (`app/api/v1/auth.py`, `app/services/auth_service.py`):**
+  - `POST /api/v1/auth/register` — self-registration strictly defaulting to lowest-privilege `stakeholder` with Argon2id hashing (`extra="forbid"` blocks mass-assignment escalation).
+  - `POST /api/v1/auth/login` — brute-force lockout protection, per-IP and per-account sliding-window rate limiting (`429 Retry-After`), HTTP-only `terratrace_access_token` / `terratrace_refresh_token` cookies, and `terratrace_csrf_token` double-submit token.
+  - `POST /api/v1/auth/refresh` — rotating refresh-token chain revoking entire token family + incrementing `token_version` on replay detection.
+  - `POST /api/v1/auth/logout`, `GET/PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password`, `POST /api/v1/auth/forgot-password` (non-enumerating `202`), `POST /api/v1/auth/reset-password` (single-use SHA-256 token), `GET /api/v1/auth/sessions`, `POST /api/v1/auth/sessions/{id}/revoke`.
+- **Administration & Project Isolation (`app/api/v1/admin.py`, `app/api/v1/projects.py`, `app/api/deps.py`):**
+  - Global admin routes under `/api/v1/admin/*` (`users`, `roles`, `permissions`, `sessions`, `audit-events`, last-active-administrator safety checks).
+  - Explicit `ProjectMembership` authorization across projects, document downloads (`GET /api/v1/documents/{id}/download`), commitments, evidence, matches, findings, amendments, geospatial sites, analytics, and report downloads (`project_owner` cannot self-review; `stakeholder` sees completed reports, approved evidence, and approved commitments only).
+- **Operator Initialization (No Hardcoded Credentials):** Create the initial administrator safely via CLI:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m app.cli create-admin --email admin@example.org --full-name "Platform Administrator"
+```
+
+- **Production Security Configuration:** Setting `APP_ENV=production` enforces non-default `SECRET_KEY` (>= 32 chars), `COOKIE_SECURE=true`, explicit non-wildcard `BACKEND_CORS_ORIGINS`, disabled `/docs`/`/redoc`/`/openapi.json`, and HSTS (`Strict-Transport-Security`). Review `.env.example` for all auth, JWT, cookie, rate-limit, and body-limit variables.
+- **Frontend Auth & Admin Routes:** `/login`, `/register`, `/forgot-password`, `/reset-password`, `/profile`, `/admin`, `/unauthorized`, session-expiration handling in `AuthProvider` / `DashboardShell`, `ProjectMembersPanel` on `/projects/[id]`, and HTTP security headers in `frontend/next.config.ts`.
+
+#### Known limitations (Phase 8)
+
+- Public email/SMTP delivery for password reset tokens is not connected yet; `POST /api/v1/auth/forgot-password` delegates tokens to an internal delivery hook (without logging or exposing tokens publicly), and administrators can issue out-of-band single-use recovery tokens via `POST /api/v1/admin/users/{id}/password-reset-token`.
+- Rate limiting uses a bounded in-memory sliding-window store per backend worker process; multi-instance horizontal scaling in Phase 9 will need shared Redis/external rate-limit backing.
+- Legacy pre-Phase-8 projects (`created_by_id IS NULL`) require administrator access or explicit `ProjectMembership` assignment for non-admin users.
+- Local development uses `COOKIE_SECURE=false` over plain HTTP `localhost`; TLS/HTTPS termination and `COOKIE_SECURE=true` are mandatory before any networked deployment.
 
 ## Safety and data labeling
 

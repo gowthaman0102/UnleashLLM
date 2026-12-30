@@ -23,6 +23,7 @@ from app.services import accountability_job_manager
 from app.services.document_service import upload_document
 from app.services.extraction_service import extract_document
 from app.services.project_service import create_project, delete_project
+from tests.auth_helpers import create_test_auth_user
 from tests.test_extraction import upload_file
 
 
@@ -89,6 +90,9 @@ def test_accountability_matching_drift_amendment_reassessment_and_dashboard(
             ),
         )
         project_id = project.id
+        auth_user = create_test_auth_user(
+            db, role="administrator", project_ids=[project_id]
+        )
         doc_ids: list[UUID] = []
         created_match_ids: list[UUID] = []
         created_finding_ids: list[UUID] = []
@@ -195,7 +199,7 @@ def test_accountability_matching_drift_amendment_reassessment_and_dashboard(
             db.add(ev_1)
             db.commit()
 
-            with TestClient(app) as client:
+            with TestClient(app, headers=auth_user.headers) as client:
                 # 1. Failed analysis leaves zero matches/findings & returns sanitized error
                 fail_res = client.post(
                     f"/api/v1/projects/{project_id}/accountability/analyze",
@@ -427,6 +431,7 @@ def test_accountability_matching_drift_amendment_reassessment_and_dashboard(
                 assert rej_manual.status_code == 200
                 assert rej_manual.json()["review_status"] == "rejected"
         finally:
+            auth_user.cleanup(db)
             delete_project(db, project_id)
             if created_match_ids:
                 db.query(Review).filter(

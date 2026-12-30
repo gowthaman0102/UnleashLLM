@@ -17,11 +17,13 @@ def error_response(
     message: str,
     status_code: int,
     details: object | None = None,
+    headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     """Create a consistent API error response."""
     request_id = getattr(request.state, "request_id", None)
     return JSONResponse(
         status_code=status_code,
+        headers=headers,
         content={
             "error": {
                 "code": code,
@@ -55,12 +57,15 @@ def register_exception_handlers(application: FastAPI) -> None:
         if isinstance(exc.detail, dict):
             code = str(exc.detail.get("code") or "HTTP_ERROR")
             message = str(exc.detail.get("message") or "Request failed.")
-            return error_response(request, code, message, exc.status_code)
+            return error_response(
+                request, code, message, exc.status_code, headers=exc.headers
+            )
         return error_response(
             request,
             "HTTP_ERROR",
             str(exc.detail),
             exc.status_code,
+            headers=exc.headers,
         )
 
     @application.exception_handler(Exception)

@@ -161,3 +161,23 @@ def remove_stored_file(path: Path) -> None:
         path.unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def resolve_stored_upload_path(
+    stored_filename: str, media_type: str | None
+) -> tuple[Path, str]:
+    """Validate and resolve a stored upload file safely without allowing path traversal."""
+    if (
+        not stored_filename
+        or "/" in stored_filename
+        or "\\" in stored_filename
+        or "\x00" in stored_filename
+        or stored_filename in {".", ".."}
+    ):
+        raise HTTPException(status_code=404, detail="Stored document file not found.")
+    upload_dir = _resolve_upload_dir().resolve()
+    candidate = (upload_dir / stored_filename).resolve()
+    if candidate.parent != upload_dir or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="Stored document file not found.")
+    safe_media = media_type if media_type else "application/octet-stream"
+    return candidate, safe_media

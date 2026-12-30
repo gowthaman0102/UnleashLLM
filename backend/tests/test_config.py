@@ -41,3 +41,13 @@ def test_settings_load_database_url_from_explicit_env_file(tmp_path: Path) -> No
     assert settings.database_url == (
         "postgresql+psycopg://test:test@127.0.0.1:5432/testdb"
     )
+
+
+def test_settings_reject_insecure_samesite_none_without_secure_cookie() -> None:
+    from pydantic import ValidationError
+
+    try:
+        Settings(_env_file=None, COOKIE_SAMESITE="none", COOKIE_SECURE=False)
+    except ValidationError:
+        return
+    raise AssertionError("SameSite=none without COOKIE_SECURE=true must be rejected")

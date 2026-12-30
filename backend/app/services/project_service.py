@@ -7,16 +7,36 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.rbac import ROLE_PROJECT_OWNER
+from app.models.auth import ProjectMembership
 from app.models.project import Project
 from app.models.report import Report
 from app.schemas.project import ProjectCreate, ProjectStatus, ProjectUpdate
 from app.services.report_storage_service import cleanup_report_artifacts
 
 
-def create_project(db: Session, data: ProjectCreate) -> Project:
-    """Create and persist a project."""
-    project = Project(**data.model_dump())
+def create_project(
+    db: Session,
+    data: ProjectCreate,
+    *,
+    created_by_id: UUID | None = None,
+) -> Project:
+    """Create and persist a project, granting initial owner membership when user-owned."""
+    payload = data.model_dump()
+    if created_by_id is not None:
+        payload["created_by_id"] = created_by_id
+    project = Project(**payload)
     db.add(project)
+    db.flush()
+    if created_by_id is not None:
+        db.add(
+            ProjectMembership(
+                project_id=project.id,
+                user_id=created_by_id,
+                project_role=ROLE_PROJECT_OWNER,
+                granted_by_id=created_by_id,
+            )
+        )
     db.commit()
     db.refresh(project)
     return project
@@ -26,9 +46,15 @@ def list_projects(
     db: Session,
     search: str | None = None,
     status_filter: ProjectStatus | None = None,
+    *,
+    allowed_project_ids: Sequence[UUID] | None = None,
 ) -> Sequence[Project]:
-    """List projects with optional search and status filtering."""
+    """List projects scoped to allowed_project_ids with optional search and status filtering."""
     statement = select(Project).order_by(Project.created_at.desc())
+    if allowed_project_ids is not None:
+        if not allowed_project_ids:
+            return []
+        statement = statement.where(Project.id.in_(list(allowed_project_ids)))
     if search:
         pattern = f"%{search.strip()}%"
         statement = statement.where(
