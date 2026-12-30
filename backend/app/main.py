@@ -11,6 +11,10 @@ from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
+from app.services.accountability_job_manager import (
+    recover_orphaned_accountability_runs,
+    shutdown_accountability_jobs,
+)
 from app.services.commitment_job_manager import (
     recover_orphaned_commitment_runs,
     shutdown_commitment_jobs,
@@ -29,9 +33,11 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     startup_cleanup()
     recover_orphaned_commitment_runs()
     recover_orphaned_evidence_runs()
+    recover_orphaned_accountability_runs()
     yield
     shutdown_commitment_jobs(wait=True)
     shutdown_evidence_jobs(wait=True)
+    shutdown_accountability_jobs(wait=True)
     shutdown_all()
 
 

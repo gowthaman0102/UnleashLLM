@@ -10,6 +10,8 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.accountability import CommitmentEvidenceMatch
+from app.models.amendment import CommitmentAmendment
 from app.models.audit_event import AuditEvent
 from app.models.commitment import Commitment, CommitmentExtractionRun
 from app.models.document import Document, DocumentExtractionRun
@@ -245,6 +247,42 @@ def get_document_lock_reasons(db: Session, document_ids: list[UUID]) -> dict[UUI
                     doc_id,
                     "Document is referenced by evidence verification or assessment records.",
                 )
+
+        matched_eids = set(
+            db.execute(
+                select(CommitmentEvidenceMatch.evidence_id).where(
+                    CommitmentEvidenceMatch.evidence_id.in_(
+                        list(evidence_to_doc.keys())
+                    ),
+                    CommitmentEvidenceMatch.is_active.is_(True),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for eid in matched_eids:
+            doc_id = evidence_to_doc.get(eid)
+            if doc_id is not None:
+                reasons.setdefault(
+                    doc_id,
+                    "Document is referenced by commitment-evidence matching records.",
+                )
+
+    amendment_doc_ids = set(
+        db.execute(
+            select(CommitmentAmendment.source_document_id).where(
+                CommitmentAmendment.source_document_id.in_(document_ids),
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for doc_id in amendment_doc_ids:
+        if doc_id is not None:
+            reasons.setdefault(
+                doc_id,
+                "Document is referenced by commitment amendment records.",
+            )
 
     return reasons
 

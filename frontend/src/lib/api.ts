@@ -36,6 +36,19 @@ import type {
   EvidenceReviewPayload,
   EvidenceUpdatePayload,
 } from "@/types/evidence";
+import type {
+  AccountabilityAnalysisRun,
+  AccountabilityFinding,
+  CommitmentAmendment,
+  CommitmentAmendmentCreatePayload,
+  CommitmentAmendmentReviewPayload,
+  CommitmentEvidenceMatch,
+  FindingReviewPayload,
+  GlobalAccountabilitySummary,
+  ManualMatchCreatePayload,
+  MatchReviewPayload,
+  ProjectAccountabilityDashboard,
+} from "@/types/accountability";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
@@ -441,4 +454,176 @@ export function reviewEvidenceAssessment(
       body: JSON.stringify(data),
     },
   );
+}
+
+export function startAccountabilityAnalysis(
+  projectId: string,
+  options: { reassess?: boolean; reassessment_reason?: string | null } = {},
+): Promise<AccountabilityAnalysisRun> {
+  return apiRequest<AccountabilityAnalysisRun>(
+    `/api/v1/projects/${projectId}/accountability/analyze${options.reassess ? "?reassess=true" : ""}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(options),
+    },
+  );
+}
+
+export function fetchAccountabilityRuns(
+  projectId: string,
+): Promise<AccountabilityAnalysisRun[]> {
+  return fetchJson<AccountabilityAnalysisRun[]>(
+    `/api/v1/projects/${projectId}/accountability-runs`,
+  );
+}
+
+export function fetchAccountabilityRun(
+  projectId: string,
+  runId: string,
+): Promise<AccountabilityAnalysisRun> {
+  return fetchJson<AccountabilityAnalysisRun>(
+    `/api/v1/projects/${projectId}/accountability-runs/${runId}`,
+  );
+}
+
+export function fetchProjectMatches(
+  projectId: string,
+  filters: {
+    commitment_id?: string;
+    evidence_id?: string;
+    match_status?: string;
+    review_status?: string;
+  } = {},
+): Promise<CommitmentEvidenceMatch[]> {
+  const params = new URLSearchParams();
+  if (filters.commitment_id) params.set("commitment_id", filters.commitment_id);
+  if (filters.evidence_id) params.set("evidence_id", filters.evidence_id);
+  if (filters.match_status) params.set("match_status", filters.match_status);
+  if (filters.review_status) params.set("review_status", filters.review_status);
+  const query = params.toString();
+  return fetchJson<CommitmentEvidenceMatch[]>(
+    `/api/v1/projects/${projectId}/matches${query ? `?${query}` : ""}`,
+  );
+}
+
+export function createManualMatch(
+  commitmentId: string,
+  data: ManualMatchCreatePayload,
+): Promise<CommitmentEvidenceMatch> {
+  return apiRequest<CommitmentEvidenceMatch>(
+    `/api/v1/commitments/${commitmentId}/matches`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function reviewMatch(
+  matchId: string,
+  data: MatchReviewPayload,
+): Promise<CommitmentEvidenceMatch> {
+  return apiRequest<CommitmentEvidenceMatch>(`/api/v1/matches/${matchId}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function fetchUnmatchedCommitments(
+  projectId: string,
+): Promise<Commitment[]> {
+  return fetchJson<Commitment[]>(
+    `/api/v1/projects/${projectId}/unmatched-commitments`,
+  );
+}
+
+export function fetchProjectFindings(
+  projectId: string,
+  filters: {
+    finding_type?: string;
+    discrepancy_status?: string;
+    review_status?: string;
+    commitment_id?: string;
+  } = {},
+): Promise<AccountabilityFinding[]> {
+  const params = new URLSearchParams();
+  if (filters.finding_type) params.set("finding_type", filters.finding_type);
+  if (filters.discrepancy_status) {
+    params.set("discrepancy_status", filters.discrepancy_status);
+  }
+  if (filters.review_status) params.set("review_status", filters.review_status);
+  if (filters.commitment_id) params.set("commitment_id", filters.commitment_id);
+  const query = params.toString();
+  return fetchJson<AccountabilityFinding[]>(
+    `/api/v1/projects/${projectId}/findings${query ? `?${query}` : ""}`,
+  );
+}
+
+export function reviewFinding(
+  findingId: string,
+  data: FindingReviewPayload,
+): Promise<AccountabilityFinding> {
+  return apiRequest<AccountabilityFinding>(
+    `/api/v1/findings/${findingId}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function fetchProjectAmendments(
+  projectId: string,
+  commitmentId?: string,
+): Promise<CommitmentAmendment[]> {
+  const query = commitmentId
+    ? `?commitment_id=${encodeURIComponent(commitmentId)}`
+    : "";
+  return fetchJson<CommitmentAmendment[]>(
+    `/api/v1/projects/${projectId}/amendments${query}`,
+  );
+}
+
+export function createAmendment(
+  commitmentId: string,
+  data: CommitmentAmendmentCreatePayload,
+): Promise<CommitmentAmendment> {
+  return apiRequest<CommitmentAmendment>(
+    `/api/v1/commitments/${commitmentId}/amendments`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function reviewAmendment(
+  amendmentId: string,
+  data: CommitmentAmendmentReviewPayload,
+): Promise<CommitmentAmendment> {
+  return apiRequest<CommitmentAmendment>(
+    `/api/v1/amendments/${amendmentId}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function fetchProjectAccountabilityDashboard(
+  projectId: string,
+): Promise<ProjectAccountabilityDashboard> {
+  return fetchJson<ProjectAccountabilityDashboard>(
+    `/api/v1/projects/${projectId}/accountability`,
+  );
+}
+
+export function fetchGlobalAccountabilitySummary(): Promise<GlobalAccountabilitySummary> {
+  return fetchJson<GlobalAccountabilitySummary>("/api/v1/accountability/summary");
 }

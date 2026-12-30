@@ -8,6 +8,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import { ProjectCommitmentsWorkspace } from "@/components/project-commitments-workspace";
 import { ProjectEvidenceWorkspace } from "@/components/project-evidence-workspace";
+import { ProjectAccountabilityWorkspace } from "@/components/project-accountability-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { deleteProject, fetchProject } from "@/lib/api";
@@ -114,6 +115,15 @@ function ProjectDetailContent() {
               <ProjectEvidenceWorkspace
                 projectId={project.id}
                 documentsRefreshToken={docsRefreshToken}
+                onEvidenceChanged={() =>
+                  setDocsRefreshToken((count) => count + 1)
+                }
+              />
+            </div>
+            <div className="mt-5">
+              <ProjectAccountabilityWorkspace
+                projectId={project.id}
+                externalRefreshToken={docsRefreshToken}
               />
             </div>
           </>

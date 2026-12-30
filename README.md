@@ -8,7 +8,7 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 4 — AI-Powered Environmental Commitment Extraction and Human Review is complete. Phase 3 project management, secure document uploads, and PDF/TXT/DOCX text extraction remain operational.
+Phase 5 — Evidence and Accountability (Stages 5.1–5.7) is complete. Phase 3 project management, secure document uploads, PDF/TXT/DOCX text extraction, and Phase 4 commitment extraction remain operational.
 
 ## Planned architecture
 
@@ -200,8 +200,17 @@ LLM_ENABLE_THINKING=false
 #### Known limitations (Phase 4)
 
 - Scanned image-only PDF pages remain unextractable without OCR (later scope).
-- Evidence sufficiency, promise-drift detection, authentication/RBAC, and automated compliance assessments belong to subsequent phases and are intentionally out of scope.
+- Authentication/RBAC, automated external legal enforcement, vector/RAG search, and satellite spatial pipelines belong to later phases and are intentionally out of scope.
 - Single-user local prototype; do not expose directly to untrusted public networks.
+
+### Phase 5 Evidence and Accountability
+
+Phase 5 adds end-to-end evidence management, extraction, M:N commitment-to-evidence matching, deterministic promise drift detection, amendment tracking, human verification, reassessment workflows, and project/global accountability dashboards (`20261230_0007` through `20261230_0009`):
+
+- **Evidence documents (`Stage 5.1`):** Upload metadata (`document_role`, `document_date`, `reporting_period_start`, `reporting_period_end`, `description`), `PATCH /api/v1/documents/{document_id}/metadata`, `DELETE /api/v1/documents/{document_id}`, and `409 Conflict` lock protection when referenced by verified records or active extraction jobs.
+- **Evidence extraction & classification (`Stage 5.2`):** Bounded Qwen3 extraction over verified `DocumentPage` rows distinguishing `evidence_tier` (`activity_reported`, `evidence_submitted`, `outcome_verified`), deterministic unit/date/period normalization, `EvidenceAssessment` activity-vs-outcome evaluations, immutable `ai_extraction_snapshot` preservation, and `evidence` review endpoints (`POST /documents/{id}/evidence/extract`, `GET /projects/{id}/evidence`, `GET/PATCH /evidence/{id}`, `POST /evidence/{id}/assessments`, `POST /evidence/{id}/review`, `POST /assessments/{id}/review`).
+- **Matching & promise drift (`Stages 5.3–5.5`):** Bounded `AccountabilityAnalysisRun` execution (`POST /projects/{id}/accountability/analyze`), M:N matching only against `approved` commitments (`GET /projects/{id}/matches`, `GET/POST /commitments/{id}/matches`, `POST /matches/{id}/review`, `GET /projects/{id}/unmatched-commitments`), deterministic unit conversion (`accountability_units.py`), missed-deadline / delayed-implementation / missing-periodic-report / quantity-shortfall / contradictory-evidence / amendment findings (`GET /projects/{id}/findings`, `POST /findings/{id}/review`), and `CommitmentAmendment` authorization workflows (`GET /projects/{id}/amendments`, `POST /commitments/{id}/amendments`, `POST /amendments/{id}/review`) with reassessment support (`?reassess=true`).
+- **Accountability dashboards (`Stage 5.6`):** `GET /api/v1/projects/{project_id}/accountability` and `GET /api/v1/accountability/summary`, five distinct commitment indicator states (`no_evidence_submitted`, `evidence_submitted_unreviewed`, `evidence_verified`, `potential_discrepancy_identified`, `discrepancy_confirmed`), audit timeline linking back to source documents, and Next.js `/evidence`, `/accountability`, and `/projects/[id]/accountability` routes.
 
 ## Safety and data labeling
 

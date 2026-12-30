@@ -87,17 +87,15 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Display extraction results and source citations.
 - Phase 4 complete (Stages 4.1–4.5): local-only Ollama (`qwen3:4b`) provider abstraction, `/api/v1/health/llm`, bounded chunking over `DocumentPage` records, prompt-injection boundaries, strict Pydantic + deterministic unit/date validation, verified `DocumentPage` character-offset provenance, deduplication preserving distinct obligations, Alembic `20261230_0006` (`commitment_extraction_runs` + extended `commitments`), bounded `ThreadPoolExecutor` extraction jobs with concurrency/stale recovery, atomic persistence, human editing/review preserving immutable `ai_extraction_snapshot` + `Review`/`AuditEvent` trails, Next.js project overview/extraction/review/source-inspection UI + `/commitments` hub, mocked unit/API/UI tests, and live `qwen3:4b` + PostgreSQL + HTTP end-to-end verification.
 
-## Phase 5 — Promise Drift Detection
-- Add deterministic number, date, unit, and normalized-text comparison.
-- Add contextual LLM interpretation.
-- Store drift findings and classifications.
-- Display citations and review status.
+## Phase 5 — Evidence and Accountability (Completed)
+- Stage 5.1 (`20261230_0007`): Evidence document roles/reporting-period metadata and `409 Conflict` lock protection.
+- Stage 5.2 (`20261230_0008`): Bounded AI evidence extraction, deterministic unit/date/period normalization, `evidence_tier` separation, `EvidenceAssessment` records, and `/evidence` UI.
+- Stage 5.3–5.4 (`20261230_0009`): M:N commitment-to-evidence matching on approved commitments, deterministic unit conversions, promise drift checks (missed deadlines, delays, periodic cadence gaps, shortfalls, contradictions), and authorized vs. unverified `CommitmentAmendment` tracking.
+- Stage 5.5–5.6: Human verification workflows for evidence, assessments, matches, findings, and amendments; reassessment upon new evidence; project & global accountability dashboards (`5`-state matrix and timeline) on `/accountability` and `/projects/[id]/accountability`.
+- Stage 5.7: Full mocked & live Ollama `qwen3:4b` + PostgreSQL 18 + HTTP route verification and documentation synchronization.
 
-## Phase 6 — Evidence Verification
-- Create evidence records and links.
-- Assess activity, output, outcome, and long-term impact separately.
-- Add evidence sufficiency classifications.
-- Add source traceability and human-review status.
+## Phase 6 — Evidence Verification (Integrated into Phase 5)
+- Evidence records, activity/output/outcome/long-term impact `EvidenceAssessment` records, source traceability, and human review workflows are complete in Phase 5 Stages 5.2–5.5.
 
 ## Phase 7 — Geospatial Intelligence
 - Validate and store coordinates.

@@ -235,6 +235,24 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
   - Phase 4 `POST /api/v1/documents/3709e84e-6d60-4906-a05c-e19cc17c7218/commitments/extract` returned HTTP `202` and completed via `qwen3:4b` with `6` extracted commitments persisted (`pending_review`).
   - `RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py` passed (`1 passed` in 18.72s).
 
+## Phase 5 validation (Stages 5.1–5.7)
+
+- Stage 5.1: Alembic `20261230_0007` upgrade/downgrade/re-upgrade on PostgreSQL 18; `test_evidence_documents.py` covering document roles, reporting period validation, role filtering, metadata patch, unlocked delete, and `409 Conflict` lock protection; frontend document role/period/lock/delete UI tests.
+- Stage 5.2: Alembic `20261230_0008` upgrade/downgrade/re-upgrade on PostgreSQL 18; `test_evidence_extraction.py` covering empty/zero evidence, `activity_reported` vs `evidence_submitted` vs `outcome_verified`, deterministic unit/date/period normalization, invalid `DocumentPage` source rejection, overlap deduplication preserving multi-source provenance, `422`/`409` prerequisite/concurrency guards, failed-run rollback & retry, `PATCH` immutable snapshot preservation, `EvidenceAssessment` + review transitions, and re-extraction preserving approved evidence; frontend `evidence-api.test.ts` and `project-evidence.test.tsx`.
+- Stages 5.3–5.6: Alembic `20261230_0009` upgrade/downgrade/re-upgrade on PostgreSQL 18; `test_matching_and_drift.py` covering deterministic unit conversion (`acres -> hectares`, `saplings -> trees`, incompatible units), AI matching guardrails blocking self-reported activity overclaims, M:N linking, missed deadlines past due vs future deadlines, quantity shortfalls, concentration limit exceedance, conflicting same-period readings, periodic cadence gaps (`missing_periodic_report`), and authorized vs unverified `CommitmentAmendment` rules; `test_accountability_api.py` covering PostgreSQL persistence, LLM failure rollback + retry, `409` concurrency, manual match linking (`422` on pending commitments), finding confirmation/dismissal, amendment authorization preserving original `Commitment` benchmark, `reassessment_needed` & `?reassess=true` preserving verified decisions, and 5-state dashboard + timeline; frontend `accountability-api.test.ts` and `project-accountability.test.tsx`.
+- Stage 5.7: Live Ollama (`qwen3:4b`) + PostgreSQL 18 + HTTP route integration covering full Phase 4–5 pipeline end-to-end.
+
+## Phase 5 results
+
+- Backend deterministic/PostgreSQL pytest (`pytest -q`, opt-in live tests skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `63 passed, 2 skipped` in 88.84s.
+- Backend live Ollama + PostgreSQL integration (`RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py`): `2 passed` in 53.19s (`test_real_ollama_qwen3_end_to_end_extraction_edit_and_review` and `test_real_ollama_qwen3_phase5_evidence_matching_and_drift`).
+- Backend Ruff format check, Ruff check, and `python -m compileall -q backend\app`: passed across all 104 files.
+- Alembic current revision on PostgreSQL 18: `20261230_0009 (head)` (upgrade/downgrade/re-upgrade tested across `0007`, `0008`, and `0009`).
+- Frontend Vitest: `42 passed` across `13` test files.
+- Frontend ESLint: passed (`0` errors).
+- Frontend production build (`next build`): passed (static + dynamic routes `/`, `/accountability`, `/commitments`, `/dashboard`, `/evidence`, `/projects`, `/projects/[id]`, `/projects/[id]/accountability`, `/projects/[id]/edit`, `/projects/new`).
+- Live detached HTTP server checks (`uvicorn` + `next start` + `ollama` + PostgreSQL 18): HTTP `200` on `/api/v1/health/live`, `/api/v1/health`, `/api/v1/health/llm`, `/api/v1/accountability/summary`, `/api/v1/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0/accountability`, and all 8 checked Next.js routes (`/`, `/dashboard`, `/projects`, `/commitments`, `/evidence`, `/accountability`, `/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0`, `/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0/accountability`). Pre-existing project records preserved; synthetic test rows cleaned (`0` test leftovers).
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

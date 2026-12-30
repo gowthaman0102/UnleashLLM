@@ -56,6 +56,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
           >
             Evidence
           </Link>
+          <Link
+            href="/accountability"
+            className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
+          >
+            Accountability
+          </Link>
         </nav>
       </aside>
       <div className="lg:pl-72">
