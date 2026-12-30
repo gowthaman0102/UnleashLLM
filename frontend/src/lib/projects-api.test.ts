@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createProject,
+  extractDocument,
   fetchProjectDocuments,
   fetchProjects,
   uploadProjectDocument,
@@ -74,6 +75,16 @@ describe("project API client", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8000/api/v1/projects/project-id/documents",
       expect.objectContaining({ headers: { Accept: "application/json" } }),
+    );
+  });
+
+  it("extracts document with explicit re-extraction query", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "run-id" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    await extractDocument("document-id", true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/documents/document-id/extract?reextract=true",
+      expect.objectContaining({ method: "POST" }),
     );
   });
 });

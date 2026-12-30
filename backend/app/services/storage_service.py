@@ -126,7 +126,8 @@ def validate_upload(file: UploadFile, content: bytes) -> tuple[str, str]:
             ) from exc
         decoded = content.decode("utf-8-sig")
         if any(
-            (ord(character) < 32 and character not in "\t\n\r") or ord(character) == 127
+            (ord(character) < 32 and character not in "\t\n\r\f")
+            or ord(character) == 127
             for character in decoded
         ):
             raise HTTPException(

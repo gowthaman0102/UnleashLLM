@@ -75,6 +75,7 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Approved Stage 2 decisions: maximum upload 25 MB configurable, PDF/TXT/DOCX only, extension/MIME/signature/size validation, UUID stored filenames, SHA-256 storage, files outside public frontend directory.
 - Approved Stage 3 decisions: PyMuPDF PDF page extraction, UTF-8/UTF-8-sig TXT form-feed splitting, python-docx paragraphs/tables one logical page, scanned PDF OCR unavailable warning.
 - Approved Stage 4 decisions: synchronous processing, explicit statuses uploaded/processing/processed/processed_with_warning/failed, duplicate uploads permitted.
+- Stage 3 implementation approved: synchronous PDF/TXT/DOCX extraction, extraction-run history, page-level provenance, retry, duplicate prevention, explicit re-extraction, frontend extraction controls/preview, and actual HTTP integration.
 
 ## Phase 4 — LLM Integration
 - Integrate Ollama and Qwen3.

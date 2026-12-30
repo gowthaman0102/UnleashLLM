@@ -164,6 +164,26 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - OpenAPI contained project-document upload/list and document-detail routes.
 - PostgreSQL TCP preflight from the current shell was denied by the sandbox, but the full pytest suite and actual HTTP verifier ran outside the sandbox with user approval and connected to `terratrace_db`.
 
+## Phase 3 Stage 3 results
+
+- Backend pytest: 28 passed.
+- Frontend Vitest: 21 passed.
+- Ruff lint passed.
+- Ruff format check passed.
+- Python compilation passed.
+- Frontend ESLint passed.
+- Frontend production build passed.
+- Actual HTTP PDF/TXT/DOCX upload and extraction: 201 upload, 200 extract.
+- Duplicate extraction: 409.
+- Explicit re-extraction: 200.
+- Extraction history: 2 runs per document.
+- Page provenance: PDF 1 page, TXT 2 form-feed pages, DOCX 1 logical page.
+- PostgreSQL DB runs: 6; DB pages: 8.
+- Project delete cascade cleaned test documents/runs/pages.
+- Stored test files cleaned.
+- Actual HTTP project delete: 204.
+- Alembic current: `20261230_0004 (head)`.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

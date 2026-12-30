@@ -15,6 +15,7 @@ PostgreSQL
 
 Document processing
    -> PDF/TXT/DOCX extraction
+   -> Extraction runs and page provenance
    -> Optional OCR service boundary
    -> Page/source tracking
 
@@ -33,6 +34,7 @@ MapLibre UI
 - Users and roles
 - Projects
 - Documents and document pages
+- Document extraction runs
 - Commitments and commitment versions
 - Reports
 - Evidence items

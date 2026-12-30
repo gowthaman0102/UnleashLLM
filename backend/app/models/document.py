@@ -5,7 +5,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String, Text
+from datetime import datetime
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Index,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -45,6 +55,41 @@ class Document(UUIDMixin, TimestampMixin, Base):
     )
     commitments: Mapped[list["Commitment"]] = relationship(back_populates="document")
     evidence: Mapped[list["Evidence"]] = relationship(back_populates="source_document")
+    extraction_runs: Mapped[list["DocumentExtractionRun"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
+    )
+
+
+class DocumentExtractionRun(UUIDMixin, TimestampMixin, Base):
+    """One extraction attempt and its provenance."""
+
+    __tablename__ = "document_extraction_runs"
+    __table_args__ = (
+        Index(
+            "uq_document_extraction_one_processing",
+            "document_id",
+            unique=True,
+            postgresql_where=text("status = 'processing'"),
+        ),
+    )
+
+    document_id: Mapped[UUID] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(50), nullable=False)
+    extraction_method: Mapped[str] = mapped_column(String(50), nullable=False)
+    method_version: Mapped[str] = mapped_column(String(50), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    trigger_type: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    document: Mapped["Document"] = relationship(back_populates="extraction_runs")
+    pages: Mapped[list["DocumentPage"]] = relationship(back_populates="extraction_run")
 
 
 class DocumentPage(UUIDMixin, TimestampMixin, Base):
@@ -59,5 +104,19 @@ class DocumentPage(UUIDMixin, TimestampMixin, Base):
     extracted_text: Mapped[str] = mapped_column(Text, nullable=False)
     extraction_method: Mapped[str] = mapped_column(String(50), nullable=False)
     extraction_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extraction_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("document_extraction_runs.id", ondelete="CASCADE"), nullable=True
+    )
+    source_section: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    source_section_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    extraction_timestamp: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    extraction_method_version: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )
 
     document: Mapped["Document"] = relationship(back_populates="pages")
+    extraction_run: Mapped["DocumentExtractionRun | None"] = relationship(
+        back_populates="pages"
+    )

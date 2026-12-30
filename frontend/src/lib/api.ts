@@ -8,7 +8,11 @@ import type {
   ProjectUpdate,
   ProjectStatus,
 } from "@/types/project";
-import type { ProjectDocument } from "@/types/document";
+import type {
+  DocumentPage,
+  ExtractionRun,
+  ProjectDocument,
+} from "@/types/document";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
@@ -101,5 +105,36 @@ export async function uploadProjectDocument(
   return apiRequest<ProjectDocument>(
     `/api/v1/projects/${projectId}/documents`,
     { method: "POST", body: form },
+  );
+}
+
+export function extractDocument(
+  documentId: string,
+  reextract = false,
+): Promise<ExtractionRun> {
+  return apiRequest<ExtractionRun>(
+    `/api/v1/documents/${documentId}/extract${reextract ? "?reextract=true" : ""}`,
+    { method: "POST" },
+  );
+}
+
+export function fetchDocumentPages(documentId: string): Promise<DocumentPage[]> {
+  return fetchJson<DocumentPage[]>(
+    `/api/v1/documents/${documentId}/pages`,
+  );
+}
+
+export function fetchExtractionRuns(documentId: string): Promise<ExtractionRun[]> {
+  return fetchJson<ExtractionRun[]>(
+    `/api/v1/documents/${documentId}/extraction-runs`,
+  );
+}
+
+export function fetchExtractionRunPages(
+  documentId: string,
+  runId: string,
+): Promise<DocumentPage[]> {
+  return fetchJson<DocumentPage[]>(
+    `/api/v1/documents/${documentId}/extraction-runs/${runId}/pages`,
   );
 }

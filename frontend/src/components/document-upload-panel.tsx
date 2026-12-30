@@ -5,10 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
+  extractDocument,
+  fetchDocumentPages,
+  fetchExtractionRuns,
   fetchProjectDocuments,
   uploadProjectDocument,
 } from "@/lib/api";
-import type { ProjectDocument } from "@/types/document";
+import type {
+  DocumentPage,
+  ExtractionRun,
+  ProjectDocument,
+} from "@/types/document";
 
 const configuredMaxUploadMb = Number(
   process.env.NEXT_PUBLIC_MAX_UPLOAD_MB ?? "25",
@@ -31,6 +38,10 @@ export function DocumentUploadPanel({ projectId }: Props) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [pages, setPages] = useState<DocumentPage[]>([]);
+  const [runs, setRuns] = useState<ExtractionRun[]>([]);
+  const [selectedDocument, setSelectedDocument] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,6 +116,30 @@ export function DocumentUploadPanel({ projectId }: Props) {
     }
   }
 
+  async function extract(documentId: string, reextract = false) {
+      setExtracting(true);
+      setError(null);
+      setSuccess(null);
+      try {
+        await extractDocument(documentId, reextract);
+        setSuccess("Extraction complete.");
+        setSelectedDocument(documentId);
+        await load();
+        setPages(await fetchDocumentPages(documentId));
+        setRuns(await fetchExtractionRuns(documentId));
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Extraction failed.");
+      } finally {
+        setExtracting(false);
+      }
+  }
+
+  async function showHistory(documentId: string) {
+      setSelectedDocument(documentId);
+      setPages(await fetchDocumentPages(documentId));
+      setRuns(await fetchExtractionRuns(documentId));
+  }
+
   return (
     <Card>
       <h2 className="text-lg font-semibold text-[#12372a]">Documents</h2>
@@ -144,11 +179,39 @@ export function DocumentUploadPanel({ projectId }: Props) {
                 <p className="mt-1 text-xs text-[#517166]">
                   {(document.size_bytes / 1024).toFixed(1)} KB · {document.mime_type} · {document.status}
                 </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" disabled={extracting || document.status === "processing"} onClick={() => extract(document.id)}>
+                    {document.status === "failed" ? "Retry extraction" : "Extract text"}
+                  </Button>
+                  {document.status === "processed" || document.status === "processed_with_warning" ? (
+                    <Button type="button" disabled={extracting} onClick={() => extract(document.id, true)}>Re-extract</Button>
+                  ) : null}
+                  <Button type="button" onClick={() => showHistory(document.id)}>Preview/history</Button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+      {selectedDocument && (
+        <div className="mt-6 border-t border-[#d8e3df] pt-5">
+          <h3 className="font-semibold text-[#12372a]">Extraction preview and history</h3>
+          {runs.map((run) => (
+            <p key={run.id} className="mt-2 text-xs text-[#517166]">
+              {run.status} · {run.extraction_method} {run.method_version} · {run.trigger_type}
+            </p>
+          ))}
+          {pages.map((page) => (
+            <div key={page.id} className="mt-3 rounded-lg bg-[#f4f8f6] p-3">
+              <p className="text-xs font-semibold text-[#517166]">
+                Page {page.page_number} · {page.source_section ?? "source"} {page.source_section_index ?? ""}
+              </p>
+              <pre className="mt-2 whitespace-pre-wrap text-sm text-[#12372a]">{page.extracted_text || "(empty)"}</pre>
+              {page.extraction_warning && <p className="mt-2 text-xs text-[#9a3f28]">{page.extraction_warning}</p>}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

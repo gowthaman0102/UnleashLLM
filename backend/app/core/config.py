@@ -47,6 +47,18 @@ class Settings(BaseSettings):
         default_factory=lambda: [".pdf", ".txt", ".docx"],
         validation_alias="ALLOWED_UPLOAD_EXTENSIONS",
     )
+    max_extraction_pages: int = Field(
+        default=1000, gt=0, validation_alias="MAX_EXTRACTION_PAGES"
+    )
+    max_text_per_page_chars: int = Field(
+        default=500000, gt=0, validation_alias="MAX_TEXT_PER_PAGE_CHARS"
+    )
+    max_total_text_chars: int = Field(
+        default=5000000, gt=0, validation_alias="MAX_TOTAL_TEXT_CHARS"
+    )
+    extraction_timeout_seconds: int = Field(
+        default=120, gt=0, validation_alias="EXTRACTION_TIMEOUT_SECONDS"
+    )
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -272,3 +272,13 @@ def test_rejects_suspicious_docx_structure() -> None:
         assert exc.status_code == 422
     else:
         raise AssertionError("suspicious DOCX structure should fail")
+
+
+def test_txt_form_feed_is_allowed() -> None:
+    assert (
+        validate_upload(
+            upload_file("pages.txt", "one\fsecond".encode(), "text/plain"),
+            "one\fsecond".encode(),
+        )[0]
+        == ".txt"
+    )

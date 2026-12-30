@@ -1,13 +1,11 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import {
+  extractDocument,
+  fetchDocumentPages,
+  fetchExtractionRuns,
   fetchProjectDocuments,
   uploadProjectDocument,
 } from "@/lib/api";
@@ -15,14 +13,23 @@ import {
 vi.mock("@/lib/api", () => ({
   fetchProjectDocuments: vi.fn(),
   uploadProjectDocument: vi.fn(),
+  extractDocument: vi.fn(),
+  fetchDocumentPages: vi.fn(),
+  fetchExtractionRuns: vi.fn(),
 }));
 
 const mockedFetch = vi.mocked(fetchProjectDocuments);
 const mockedUpload = vi.mocked(uploadProjectDocument);
+const mockedExtract = vi.mocked(extractDocument);
+const mockedPages = vi.mocked(fetchDocumentPages);
+const mockedRuns = vi.mocked(fetchExtractionRuns);
 
 beforeEach(() => {
   mockedFetch.mockReset();
   mockedUpload.mockReset();
+  mockedExtract.mockReset();
+  mockedPages.mockReset();
+  mockedRuns.mockReset();
   mockedFetch.mockResolvedValue([]);
 });
 
@@ -114,5 +121,21 @@ describe("DocumentUploadPanel", () => {
     render(<DocumentUploadPanel projectId="project-id" />);
     expect(await screen.findByText("existing.pdf")).toBeVisible();
     expect(screen.getByText(/application\/pdf/)).toBeVisible();
+  });
+
+  it("extracts and renders extraction preview", async () => {
+    mockedFetch.mockResolvedValue([{
+      id: "doc-id", project_id: "project-id", filename: "sample.txt",
+      mime_type: "text/plain", size_bytes: 5, sha256: "hash",
+      status: "processed", extraction_error: null,
+      created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+    }]);
+    mockedExtract.mockResolvedValue({ id: "run-id", document_id: "doc-id", status: "processed", extraction_method: "txt", method_version: "utf8-1", started_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:00Z", error: null, trigger_type: "manual", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
+    mockedPages.mockResolvedValue([{ id: "page-id", document_id: "doc-id", extraction_run_id: "run-id", page_number: 1, extracted_text: "தமிழ் text", extraction_method: "txt", extraction_warning: null, source_section: "form_feed_page", source_section_index: 1, extraction_timestamp: "2026-01-01T00:00:00Z", extraction_method_version: "utf8-1", created_at: "2026-01-01T00:00:00Z" }]);
+    mockedRuns.mockResolvedValue([{ id: "run-id", document_id: "doc-id", status: "processed", extraction_method: "txt", method_version: "utf8-1", started_at: "2026-01-01T00:00:00Z", completed_at: "2026-01-01T00:00:00Z", error: null, trigger_type: "manual", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }]);
+    render(<DocumentUploadPanel projectId="project-id" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Extract text" }));
+    expect(await screen.findByText("Extraction complete.")).toBeVisible();
+    expect(screen.getByText("தமிழ் text")).toBeVisible();
   });
 });

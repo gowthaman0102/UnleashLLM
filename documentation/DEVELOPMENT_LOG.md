@@ -221,6 +221,23 @@
 - **Remaining issues:** Commit/push follow-up and documentation synchronization remain.
 - **Next planned task:** Commit/push the DOCX validation follow-up, update the documentation synchronization commit hash, verify remote hashes and clean tree, and stop before Stage 3.
 
+## 2026-12-30 15:25 IST — Stage 3 — Synchronous Text Extraction
+
+- **Task objective:** Implement PDF/TXT/DOCX extraction, extraction-run history, page provenance, statuses, retry/duplicate prevention, explicit re-extraction, frontend controls/preview, tests, actual HTTP integration, migration, and documentation.
+- **Files created:** `backend/app/services/extraction_service.py`, `backend/alembic/versions/20261230_0002_stage3_extraction_runs.py`, `20261230_0003_stage3_constraints.py`, `20261230_0004_stage3_reextract_constraint.py`, `backend/tests/test_extraction.py`.
+- **Files modified:** Document model/schema/API/service/storage/config/requirements, frontend document types/API/panel/tests, `.env.example`, README, architecture/plan/status/testing/log.
+- **Features implemented:** Synchronous PyMuPDF PDF extraction, UTF-8 TXT form-feed splitting, python-docx paragraph/table order, extraction runs, page provenance, statuses, retry, duplicate prevention, explicit re-extraction, frontend preview/history.
+- **Dependencies installed or changed:** `PyMuPDF==1.26.7`, `python-docx==1.2.0`.
+- **Commands executed:** Alembic upgrade head, full pytest, Ruff lint/format, Python compileall, frontend Vitest/ESLint/build, detached actual HTTP PDF/TXT/DOCX extraction verifier, PostgreSQL metadata/run/page verification, cleanup.
+- **Tests performed:** Backend extraction lifecycle tests, full pytest, frontend extraction UI/API tests, full Vitest, lint/build, actual HTTP upload/extract/reextract/duplicate, database run/page verification.
+- **Test results:** Backend 28 passed. Frontend 21 passed. Ruff lint/format passed. Python compilation passed. ESLint/build passed. Actual HTTP PDF/TXT/DOCX upload/extract 201/200. Duplicate 409. Re-extract 200. DB runs 6, pages 8. Cleanup complete. Alembic `20261230_0004 (head)`.
+- **Errors encountered:** Initial form-feed TXT upload was rejected by upload validation. Re-extraction failed because initial migration unique `(document_id,page_number)` prevented run-history pages.
+- **How the errors were resolved:** Allowed form-feed in TXT validation. Added migration 0004 to drop the old unique constraint; run/page/section unique constraint preserves history.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Commit/push and final local/remote hash/clean-tree verification remain.
+- **Next planned task:** Inspect diff, stage intended files, commit/push Stage 3, verify remote hashes and clean tree, and stop before Stage 4.
+
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
 
 - **Task objective:** Verify the expected starting commit, clean main branch, local/remote synchronization, ignored .env, PostgreSQL counts, and Alembic current before Stage 1.

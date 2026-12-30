@@ -127,6 +127,21 @@ NEXT_PUBLIC_MAX_UPLOAD_MB=25
 
 The project detail page displays documents for that project and provides file selection/upload with supported-format, maximum-size, uploading, success, error, and refreshed-list states. Upload stores the file and metadata only; text extraction and processing are not started.
 
+### Phase 3 Stage 3 text extraction
+
+The project document interface now supports synchronous PDF/TXT/DOCX extraction, extraction status, retry, explicit re-extraction, page/section preview, and extraction-run history. PDF extraction uses PyMuPDF page-by-page text. TXT uses UTF-8/UTF-8-sig and form-feed page splitting. DOCX uses python-docx paragraphs/tables in document order with a logical page 1 and paragraph/table source references.
+
+Extraction settings:
+
+```text
+MAX_EXTRACTION_PAGES=1000
+MAX_TEXT_PER_PAGE_CHARS=500000
+MAX_TOTAL_TEXT_CHARS=5000000
+EXTRACTION_TIMEOUT_SECONDS=120
+```
+
+Image-only PDF pages receive an OCR-unavailable warning. OCR is not performed. Encrypted, malformed, unsupported, or corrupted documents fail safely. Extraction runs retain history and successful runs remain available after explicit re-extraction.
+
 ## Safety and data labeling
 
 Synthetic demonstration records must be explicitly labeled as synthetic. The application must never present synthetic records as actual government records or real environmental findings.
