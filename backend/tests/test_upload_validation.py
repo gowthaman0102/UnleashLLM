@@ -32,11 +32,17 @@ def docx_bytes() -> bytes:
     with ZipFile(buffer, "w") as archive:
         archive.writestr(
             "[Content_Types].xml",
-            '<Types><Override PartName="/word/document.xml" '
+            '<Types xmlns="http://schemas.openxmlformats.org/'
+            'package/2006/content-types"><Override '
+            'PartName="/word/document.xml" '
             'ContentType="application/vnd.openxmlformats-officedocument.'
             'wordprocessingml.document.main+xml"/></Types>',
         )
-        archive.writestr("word/document.xml", "<document/>")
+        archive.writestr(
+            "word/document.xml",
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+            'wordprocessingml/2006/main"><w:body/></w:document>',
+        )
     return buffer.getvalue()
 
 
@@ -245,3 +251,24 @@ def test_rejects_path_traversal_filename() -> None:
             assert exc.status_code == 422
         else:
             raise AssertionError("path traversal filename should fail")
+
+
+def test_rejects_suspicious_docx_structure() -> None:
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("word/document.xml", "<document/>")
+    try:
+        validate_upload(
+            upload_file(
+                "fake.docx",
+                buffer.getvalue(),
+                "application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document",
+            ),
+            buffer.getvalue(),
+        )
+    except HTTPException as exc:
+        assert exc.status_code == 422
+    else:
+        raise AssertionError("suspicious DOCX structure should fail")

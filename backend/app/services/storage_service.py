@@ -1,8 +1,11 @@
 """Safe local filesystem storage for uploaded documents."""
 
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
+from xml.etree import ElementTree
+from zipfile import BadZipFile, ZipFile
 
 from fastapi import HTTPException, UploadFile
 
@@ -16,6 +19,12 @@ ALLOWED_MIME_TYPES = {
         "application/zip",
     },
 }
+
+CONTENT_TYPES_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+WORDPROCESSING_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+DOCX_MAIN_CONTENT_TYPE = (
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+)
 
 
 def _resolve_upload_dir() -> Path:
@@ -50,9 +59,6 @@ def validate_upload(file: UploadFile, content: bytes) -> tuple[str, str]:
     if extension == ".pdf" and not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=422, detail="Invalid PDF file signature.")
     if extension == ".docx":
-        from zipfile import BadZipFile, ZipFile
-        from io import BytesIO
-
         try:
             with ZipFile(BytesIO(content)) as archive:
                 names = set(archive.namelist())
@@ -61,6 +67,50 @@ def validate_upload(file: UploadFile, content: bytes) -> tuple[str, str]:
                         status_code=422,
                         detail="Invalid DOCX ZIP container.",
                     )
+                limit = settings.max_upload_mb * 1024 * 1024 + 1
+                for entry_name in ("[Content_Types].xml", "word/document.xml"):
+                    with archive.open(entry_name) as entry:
+                        entry_content = entry.read(limit)
+                    if len(entry_content) >= limit:
+                        raise HTTPException(
+                            status_code=422,
+                            detail="DOCX XML entry exceeds upload limit.",
+                        )
+                    try:
+                        root = ElementTree.fromstring(entry_content)
+                    except ElementTree.ParseError as exc:
+                        raise HTTPException(
+                            status_code=422,
+                            detail="Invalid DOCX XML structure.",
+                        ) from exc
+                    if entry_name == "[Content_Types].xml":
+                        if root.tag != f"{{{CONTENT_TYPES_NS}}}Types":
+                            raise HTTPException(
+                                status_code=422,
+                                detail="Invalid DOCX content types.",
+                            )
+                        override = next(
+                            (
+                                item
+                                for item in root
+                                if item.tag == f"{{{CONTENT_TYPES_NS}}}Override"
+                                and item.get("PartName") == "/word/document.xml"
+                            ),
+                            None,
+                        )
+                        if (
+                            override is None
+                            or override.get("ContentType") != DOCX_MAIN_CONTENT_TYPE
+                        ):
+                            raise HTTPException(
+                                status_code=422,
+                                detail="Invalid DOCX document content type.",
+                            )
+                    elif root.tag != f"{{{WORDPROCESSING_NS}}}document":
+                        raise HTTPException(
+                            status_code=422,
+                            detail="Invalid DOCX document XML.",
+                        )
         except BadZipFile as exc:
             raise HTTPException(
                 status_code=422,

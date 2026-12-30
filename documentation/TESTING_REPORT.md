@@ -138,7 +138,7 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 
 ## Phase 3 Stage 2 results
 
-- Backend pytest: 24 passed in 2.13s.
+- Backend pytest: 25 passed in 3.62s.
 - Frontend Vitest: 19 passed in 4.80s across 7 test files.
 - Ruff lint passed.
 - Ruff format check passed; 47 files already formatted.
@@ -147,6 +147,7 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Frontend production build passed.
 - Actual HTTP create project returned 201.
 - Actual HTTP PDF/TXT/DOCX uploads returned 201.
+- DOCX follow-up actual HTTP upload used a valid ZIP with namespaced `[Content_Types].xml`, document content-type override, and WordprocessingML document root.
 - Unsupported EXE upload returned 422.
 - Oversized 26 MB PDF upload returned 413.
 - Project document list returned 200 with 3 documents.
@@ -154,6 +155,7 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - PostgreSQL document rows: 3.
 - Database filename, project association, stored filename, MIME, size, SHA-256, status, and storage path verified.
 - Independent SHA-256 hashes matched all 3 database hashes.
+- DOCX XML validation parsed `[Content_Types].xml` and `word/document.xml`, required the document content-type override and WordprocessingML document root, and rejected suspicious fake XML.
 - Stored files existed and were outside `frontend/public`.
 - Project update/get/list returned 200; project delete returned 204.
 - Database document count after project delete: 0.

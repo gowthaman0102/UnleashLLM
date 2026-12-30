@@ -196,13 +196,30 @@
 - **Dependencies installed or changed:** `python-multipart==0.0.20`.
 - **Commands executed:** Full pytest, Ruff lint/format, Python compileall, frontend Vitest/ESLint/build, Alembic current, detached actual HTTP upload verifier, PostgreSQL metadata/hash/file verification, cleanup, Git status/diff checks.
 - **Tests performed:** Backend upload validation/service/API/storage/database failure tests, full pytest, frontend component/API tests, full Vitest, lint/build, actual HTTP PDF/TXT/DOCX upload, unsupported/oversized rejection, CRUD/health/OpenAPI, PostgreSQL metadata/hash/file verification.
-- **Test results:** Backend 24 passed. Frontend 19 passed. Ruff lint/format passed. Python compilation passed. ESLint passed. Production build passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. List/detail 200. PostgreSQL 3 document rows. Independent SHA-256 matched all 3. Files existed outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete. Alembic current `20261230_0001 (head)`.
+- **Test results:** Backend 25 passed. Frontend 19 passed. Ruff lint/format passed. Python compilation passed. ESLint passed. Production build passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. List/detail 200. PostgreSQL 3 document rows. Independent SHA-256 matched all 3. Files existed outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete. Alembic current `20261230_0001 (head)`.
 - **Errors encountered:** Initial frontend test cleanup caused duplicate DOM elements. ESLint set-state-in-effect rejected synchronous load call. A detached HTTP verifier assertion compared PostgreSQL UUID to HTTP string directly.
 - **How the errors were resolved:** Added Testing Library cleanup after each test. Changed effect to direct async promise callbacks. Changed UUID comparison to `str(pid) == project_id`. The verifier reran and passed.
 - **Git commit hash:** `f086deaa1411c4a0298db5caadfb46aaa507f484`.
 - **Git push result:** Success. `origin/main` received `f086dea`.
 - **Remaining issues:** Documentation synchronization commit/push, final local/remote hashes, and clean working tree remain.
 - **Next planned task:** Inspect full diff, stage intended files only, commit/push verified Stage 2 work, create documentation synchronization commit if needed, verify remote hashes and clean tree, and stop before Stage 3.
+
+## 2026-12-30 15:10 IST — Stage 2 — DOCX XML Validation Follow-up
+
+- **Task objective:** Close the DOCX validation gap by parsing required XML entries, validating the content-types namespace/override and WordprocessingML document root, and re-running verification.
+- **Files created:** None.
+- **Files modified:** `backend/app/services/storage_service.py`, `backend/tests/test_upload_validation.py`, `documentation/TESTING_REPORT.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** DOCX XML parsing with entry-size limits, content-types root/override validation, and WordprocessingML document root validation.
+- **Dependencies installed or changed:** None.
+- **Commands executed:** Ruff format/lint, full pytest, Python compileall, detached actual HTTP PDF/TXT/DOCX upload verifier, PostgreSQL/hash/file verification, cleanup, Git status/diff checks.
+- **Tests performed:** Full backend pytest, suspicious DOCX structure test, valid DOCX persistence, actual HTTP PDF/TXT/DOCX upload, unsupported/oversized rejection, PostgreSQL metadata/hash/file verification, CRUD/health/OpenAPI.
+- **Test results:** Backend 25 passed. Ruff lint/format passed. Python compilation passed. Actual HTTP PDF/TXT/DOCX uploads 201. Unsupported EXE 422. Oversized 26 MB PDF 413. PostgreSQL 3 rows. Independent SHA-256 matched all 3. Files outside frontend/public. Project CRUD 200/204. Health/OpenAPI 200. Database count after delete 0. Cleanup complete.
+- **Errors encountered:** Initial valid test fixture used an unnamespaced `<Types/>` root.
+- **How the errors were resolved:** Updated the valid test fixture to the real DOCX content-types namespace.
+- **Git commit hash:** Pending.
+- **Git push result:** Pending.
+- **Remaining issues:** Commit/push follow-up and documentation synchronization remain.
+- **Next planned task:** Commit/push the DOCX validation follow-up, update the documentation synchronization commit hash, verify remote hashes and clean tree, and stop before Stage 3.
 
 ## 2026-12-30 13:10 IST — Stage 0 — Phase 3 Pre-implementation Verification
 
