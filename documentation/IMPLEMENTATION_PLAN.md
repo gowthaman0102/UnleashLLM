@@ -71,6 +71,10 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Store document metadata, pages, and extracted text.
 - Add processing statuses and error handling.
 - Add tests.
+- Approved Stage 1 decisions: project CRUD, basic search/status filter, actual PostgreSQL persistence, no authentication, single-user local prototype.
+- Approved Stage 2 decisions: maximum upload 25 MB configurable, PDF/TXT/DOCX only, extension/MIME/signature/size validation, UUID stored filenames, SHA-256 storage, files outside public frontend directory.
+- Approved Stage 3 decisions: PyMuPDF PDF page extraction, UTF-8/UTF-8-sig TXT form-feed splitting, python-docx paragraphs/tables one logical page, scanned PDF OCR unavailable warning.
+- Approved Stage 4 decisions: synchronous processing, explicit statuses uploaded/processing/processed/processed_with_warning/failed, duplicate uploads permitted.
 
 ## Phase 4 — LLM Integration
 - Integrate Ollama and Qwen3.

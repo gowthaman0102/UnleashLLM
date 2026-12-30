@@ -1,0 +1,75 @@
+"""Project database operations."""
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.models.project import Project
+from app.schemas.project import ProjectCreate, ProjectStatus, ProjectUpdate
+
+
+def create_project(db: Session, data: ProjectCreate) -> Project:
+    """Create and persist a project."""
+    project = Project(**data.model_dump())
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+def list_projects(
+    db: Session,
+    search: str | None = None,
+    status_filter: ProjectStatus | None = None,
+) -> Sequence[Project]:
+    """List projects with optional search and status filtering."""
+    statement = select(Project).order_by(Project.created_at.desc())
+    if search:
+        pattern = f"%{search.strip()}%"
+        statement = statement.where(
+            or_(
+                Project.name.ilike(pattern),
+                Project.project_type.ilike(pattern),
+                Project.proponent.ilike(pattern),
+                Project.location.ilike(pattern),
+                Project.state.ilike(pattern),
+                Project.district.ilike(pattern),
+            )
+        )
+    if status_filter is not None:
+        statement = statement.where(Project.status == status_filter.value)
+    return db.execute(statement).scalars().all()
+
+
+def get_project(db: Session, project_id: UUID) -> Project:
+    """Return a project or raise a 404 error."""
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    return project
+
+
+def update_project(db: Session, project_id: UUID, data: ProjectUpdate) -> Project:
+    """Apply a partial project update."""
+    project = get_project(db, project_id)
+    values = data.model_dump(exclude_unset=True)
+    if "status" in values and values["status"] is not None:
+        values["status"] = values["status"].value
+    for field, value in values.items():
+        setattr(project, field, value)
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+def delete_project(db: Session, project_id: UUID) -> None:
+    """Delete a project and rely on database cascade behavior."""
+    project = get_project(db, project_id)
+    db.delete(project)
+    db.commit()

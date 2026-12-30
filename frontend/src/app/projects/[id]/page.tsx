@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+
+import { DashboardShell } from "@/components/dashboard-shell";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { deleteProject, fetchProject } from "@/lib/api";
+import type { Project } from "@/types/project";
+
+function ProjectDetailContent() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const [project, setProject] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchProject(params.id)
+      .then(setProject)
+      .catch((cause) =>
+        setError(cause instanceof Error ? cause.message : "Unable to load project."),
+      )
+      .finally(() => setLoading(false));
+  }, [params.id]);
+
+  async function remove() {
+    if (!window.confirm("Delete this project? Related records may be deleted.")) {
+      return;
+    }
+    try {
+      await deleteProject(params.id);
+      router.push("/projects");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to delete project.");
+    }
+  }
+
+  return (
+    <DashboardShell>
+      <div className="mx-auto max-w-5xl">
+        {loading && <p className="text-sm text-[#517166]">Loading project…</p>}
+        {error && (
+          <div className="rounded-lg border border-[#e7c5b8] bg-[#fff4ef] p-4 text-sm text-[#7a3926]">
+            {error}
+          </div>
+        )}
+        {!loading && project && (
+          <>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <Badge tone="green">{project.status.replace("_", " ")}</Badge>
+                <h1 className="mt-4 text-3xl font-semibold text-[#12372a]">
+                  {project.name}
+                </h1>
+                <p className="mt-2 text-sm text-[#517166]">
+                  {project.project_type} · {project.location}
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <Link
+                  href={`/projects/${project.id}/edit`}
+                  className="rounded-lg border border-[#b8cbc5] px-4 py-2 text-sm font-semibold text-[#12372a]"
+                >
+                  Edit
+                </Link>
+                <button
+                  type="button"
+                  onClick={remove}
+                  className="rounded-lg border border-[#d69a89] px-4 py-2 text-sm font-semibold text-[#9a3f28]"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+            <div className="mt-8 grid gap-5 md:grid-cols-2">
+              <Card>
+                <h2 className="text-lg font-semibold text-[#12372a]">Project details</h2>
+                <dl className="mt-4 grid gap-3 text-sm">
+                  <div><dt className="text-[#517166]">Proponent</dt><dd>{project.proponent}</dd></div>
+                  <div><dt className="text-[#517166]">State</dt><dd>{project.state ?? "Not set"}</dd></div>
+                  <div><dt className="text-[#517166]">District</dt><dd>{project.district ?? "Not set"}</dd></div>
+                  <div><dt className="text-[#517166]">Coordinates</dt><dd>{project.latitude ?? "—"}, {project.longitude ?? "—"}</dd></div>
+                </dl>
+              </Card>
+              <Card>
+                <h2 className="text-lg font-semibold text-[#12372a]">Description</h2>
+                <p className="mt-4 text-sm leading-6 text-[#517166]">
+                  {project.description || "No description provided."}
+                </p>
+              </Card>
+            </div>
+            <Card className="mt-5">
+              <h2 className="text-lg font-semibold text-[#12372a]">Documents</h2>
+              <p className="mt-3 text-sm text-[#517166]">
+                Document upload and processing will be available in Stage 2.
+              </p>
+            </Card>
+          </>
+        )}
+      </div>
+    </DashboardShell>
+  );
+}
+
+export default function ProjectDetailPage() {
+  return (
+    <Suspense fallback={<DashboardShell><p>Loading project…</p></DashboardShell>}>
+      <ProjectDetailContent />
+    </Suspense>
+  );
+}

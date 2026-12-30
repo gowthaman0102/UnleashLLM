@@ -83,6 +83,46 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Production dependency audit returned 0 vulnerabilities.
 - Full dependency audit reported 5 dev-tool vulnerabilities in Vitest/jsdom/tinypool/parse5; these do not affect production dependencies and are documented as remaining dev-tool risk.
 
+## Phase 3 Stage 1 validation
+
+- Backend project schema validation
+- Project service CRUD against PostgreSQL
+- Project list search/status filter
+- Project update partial fields
+- Project delete 404 behavior
+- Backend full pytest
+- Backend Ruff lint
+- Backend Python compilation
+- Frontend project API client tests
+- Frontend Vitest suite
+- Frontend ESLint
+- Frontend production build
+- Actual detached HTTP project CRUD
+- Frontend project route HTTP probes
+- Health/OpenAPI HTTP probes
+
+## Phase 3 Stage 1 results
+
+- Backend pytest: 16 passed in 1.22s.
+- Project persistence test: 3 project tests passed in 1.04s.
+- Backend Ruff lint passed.
+- Backend Python compilation passed.
+- Frontend Vitest: 11 passed in 3.06s across 6 files.
+- Frontend ESLint passed.
+- Frontend production build passed.
+- Frontend build routes included `/projects`, `/projects/new`, partial-prerendered `/projects/[id]`, and `/projects/[id]/edit`.
+- Actual HTTP create returned 201.
+- Actual HTTP get returned 200.
+- Actual HTTP list search/status returned one matching project.
+- Actual HTTP patch returned 200 with updated name/status.
+- Actual HTTP delete returned 204.
+- Deleted project get returned 404.
+- Frontend `/projects`, `/projects/new`, and `/projects/[id]` HTTP probes returned 200.
+- Live health HTTP returned 200.
+- Database health HTTP returned 200 with `SELECT 1 succeeded`.
+- OpenAPI HTTP returned 200 and included project routes.
+- PostgreSQL project count after test cleanup: 0.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

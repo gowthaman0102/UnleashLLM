@@ -99,6 +99,12 @@ npm run build
 
 The landing page is `/`, and the dashboard shell is `/dashboard`.
 
+### Phase 3 Stage 1 project management
+
+The current local prototype supports project create/list/detail/update/delete through FastAPI and PostgreSQL. Project list supports basic search and status filtering.
+
+Authentication is not implemented in this phase. The current system is a single-user local prototype and is not safe for public deployment.
+
 ## Safety and data labeling
 
 Synthetic demonstration records must be explicitly labeled as synthetic. The application must never present synthetic records as actual government records or real environmental findings.
