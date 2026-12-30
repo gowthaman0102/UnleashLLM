@@ -16,6 +16,7 @@ from app.models.evidence import (
 from app.models.finding import Finding
 from app.models.geospatial import GeospatialSite
 from app.models.project import Project
+from app.models.report import Report
 from app.models.review import Review
 from app.models.user import User
 
@@ -35,6 +36,7 @@ __all__ = [
     "Finding",
     "GeospatialSite",
     "Project",
+    "Report",
     "Review",
     "User",
 ]

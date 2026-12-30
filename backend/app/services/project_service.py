@@ -8,7 +8,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
+from app.models.report import Report
 from app.schemas.project import ProjectCreate, ProjectStatus, ProjectUpdate
+from app.services.report_storage_service import cleanup_report_artifacts
 
 
 def create_project(db: Session, data: ProjectCreate) -> Project:
@@ -75,7 +77,12 @@ def update_project(db: Session, project_id: UUID, data: ProjectUpdate) -> Projec
 
 
 def delete_project(db: Session, project_id: UUID) -> None:
-    """Delete a project and rely on database cascade behavior."""
+    """Delete a project, rely on DB cascade, and remove associated report files cleanly."""
     project = get_project(db, project_id)
+    report_ids = list(
+        db.scalars(select(Report.id).where(Report.project_id == project_id)).all()
+    )
     db.delete(project)
     db.commit()
+    for rid in report_ids:
+        cleanup_report_artifacts(rid)

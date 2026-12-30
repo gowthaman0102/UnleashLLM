@@ -88,6 +88,24 @@ class Settings(BaseSettings):
         validation_alias="MAX_DOCX_COMPRESSION_RATIO",
     )
 
+    # Reports
+    report_dir: str = Field(default="storage/reports", validation_alias="REPORT_DIR")
+    report_max_concurrent_jobs: int = Field(
+        default=2, gt=0, le=8, validation_alias="REPORT_MAX_CONCURRENT_JOBS"
+    )
+    report_generation_timeout_seconds: int = Field(
+        default=90, gt=0, validation_alias="REPORT_GENERATION_TIMEOUT_SECONDS"
+    )
+    report_max_records_per_section: int = Field(
+        default=500, gt=0, le=5000, validation_alias="REPORT_MAX_RECORDS_PER_SECTION"
+    )
+    report_pdf_browser_path: str | None = Field(
+        default=None, validation_alias="REPORT_PDF_BROWSER_PATH"
+    )
+    report_font_path: str | None = Field(
+        default=None, validation_alias="REPORT_FONT_PATH"
+    )
+
     # Ollama and LLM settings
     ollama_base_url: str = Field(
         default="http://localhost:11434",

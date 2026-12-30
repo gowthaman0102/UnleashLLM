@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 23:05 IST
+Last updated: 2026-12-30 23:26 IST
 
 ## Current phase
 
-Phase 6 — Advanced Analytics and Geospatial Intelligence — complete and verified against PostgreSQL 18 (`20261230_0010 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+Phase 7 — Reports and Stakeholder Communication — complete and verified against PostgreSQL 18 (`20261230_0011 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
 
 ## Repository state
 
@@ -12,7 +12,7 @@ Phase 6 — Advanced Analytics and Geospatial Intelligence — complete and veri
 - Git repository: local clone on `main`
 - Target remote: `https://github.com/gowthaman0102/UnleashLLM`
 - Current branch: `main`
-- Alembic revision: `20261230_0010 (head)`
+- Alembic revision: `20261230_0011 (head)`
 - Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
 - Phase 3 DOCX extraction repair: fixed `DTD_ENTITY` false positive on prose `"system"`/`"public"`, Windows supervisor exception preservation/error taxonomy, 64-bit Win32 `ctypes` `wintypes` signatures, Windows worker exit detection, relative `extraction_temp_dir` alignment, and temp cleanup ordering; verified live on existing project/DOCX and `qwen3:4b`.
 
@@ -116,12 +116,18 @@ Phase 6 — Advanced Analytics and Geospatial Intelligence — complete and veri
 - Geospatial backend (`geospatial_service.py`, `api/v1/geospatial.py`): Implemented WGS84 paired coordinate validation, cross-project FK verification, Haversine distance & advisory buffer alerts, human location verification with `AuditEvent` persistence, CRUD `/projects/{id}/sites`, `PATCH /evidence/{id}/coordinates`, RFC 7946 `GET /geospatial/map` with `bbox` and proximity radius filtering, regional rollups, unmapped project lists, and explicit satellite-unavailability reporting (`satellite_integration.status == "unavailable"`).
 - Frontend UI (`maplibre-gl`, `next build` 12 routes): Built `/analytics` (custom SVG charts, filter workspace, comparison matrix), `/geospatial` (dual-mode MapLibre GL WebGL viewer + SVG spatial fallback canvas, proximity search, feature provenance inspector, advisory & unmapped gap lists, satellite-unavailability notice), upgraded `/dashboard` portfolio readiness widget, updated `DashboardShell` navigation, and integrated `ProjectGeospatialPanel` inside `/projects/[id]`.
 
+## Phase 7 implementation
+
+- Migration `20261230_0011`: Created `reports` table (`2` FKs, `6` indexes, `6` `CHECK` constraints) storing immutable `report_snapshot` JSONB, `source_summary`, version links (`parent_report_id`), SHA-256 checksums, byte sizes, PDF renderer/page metadata, and sanitized errors; added project deletion report artifact cleanup.
+- Report engine & bilingual exporters: Implemented `report_data_builder.py` (all 8 report scopes, deterministic overdue detection, source-document/page/quote/audit provenance, epistemic distinction badges), `report_translations.py` (English `en` and Tamil `ta`), `report_summary_service.py` (deterministic template + optional local `qwen3:4b` summary with automatic fallback), `report_pdf_renderer.py` (CSP-sandboxed Chromium HarfBuzz Tamil/English A4 layout + repeated table headers + pagination + PyMuPDF `Story` fallback), `report_export_service.py` (UTF-8 BOM formula-sanitized CSV & JSON), and `report_job_manager.py` (bounded worker pool + startup orphaned job recovery + artifact cleanup).
+- Reports API & Frontend UI (`/reports`): Added `/api/v1/reports` create (`202`), list/filter, detail, status polling, versioned regenerate, delete, `/download/{pdf|csv|json}`, `/export/csv`, `/export/json`; built Next.js `/reports` workspace (`reports-workspace.tsx`), sidebar link, `/dashboard` shortcut, and `/projects/[id]` integration.
+
 ## Tested vs. unverified / remaining limitations
 
-- **Verified live:** PostgreSQL 18 (`20261230_0010`), local `qwen3:4b` commitment/evidence extraction and matching (`2 passed`), deterministic backend & API regression (`67 passed, 2 skipped`), isolated-schema Alembic `0001 -> 0010 -> 0009 -> 0010` cycle preserving user `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), frontend Vitest (`51 passed` across `15` files), ESLint (`0` errors), Next.js `16.5.3` production `next build`, and live FastAPI + Next.js + PostgreSQL + `qwen3:4b` E2E verification including 10-thread concurrency checks and clean teardown.
-- **Verified in mocked/component suites:** Browser DOM interactions & WebGL fallback viewport via Vitest/RTL (`51` tests) rather than interactive Chromium WebGL browser driving.
-- **Remaining limitations:** No authentication/RBAC (Phase 8); no downloadable stakeholder reports (Phase 7); no satellite/Sentinel-2/NDVI remote-sensing pipeline (explicitly labeled unavailable in API and UI); MapLibre WebGL canvas requires WebGL in the client browser and falls back to the interactive SVG coordinate viewer otherwise; no OCR for image-only PDFs or vector/RAG retrieval; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
+- **Verified live:** PostgreSQL 18 (`20261230_0011`), local `qwen3:4b` extraction/matching and bilingual Tamil/English AI report summaries (`2 passed` integration tests + live HTTP E2E), deterministic backend & API regression (`70 passed, 2 skipped`), isolated-schema Alembic `0001 -> 0011 -> 0010 -> 0011` cycle preserving pre-existing `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), frontend Vitest (`56 passed` across `17` files), ESLint (`0` errors), Next.js `16.5.3` production `next build` (`16` static/partial pages), and live FastAPI + Next.js + PostgreSQL + `qwen3:4b` E2E verification with clean teardown.
+- **Verified in mocked/component suites:** Browser DOM interactions, polling UI, and WebGL fallback viewport via Vitest/RTL (`56` tests) rather than interactive Chromium browser UI automation.
+- **Remaining limitations:** No authentication/RBAC (Phase 8); no satellite/Sentinel-2/NDVI remote-sensing pipeline (explicitly labeled `"unavailable"`); Chromium `chromium_skia` PDF renderer provides full `ToUnicode` Tamil searchability while headless-less hosts fall back to `pymupdf_story` (visual Tamil OK, limited ligature `ToUnicode` extraction); no OCR for image-only PDFs or vector/RAG retrieval; duplicate uploads of identical reports for the same period/location can sum cumulatively unless rejected in human review; `qwen3:4b` candidates that paraphrase quotes are rejected by strict verbatim provenance checks; live Ollama execution requires `ollama serve` listening on `localhost:11434`.
 
 ## Next phase
 
-Phase 7 — Reports and Stakeholder Communication (when started).
+Phase 8 — Authentication and Security (when started).

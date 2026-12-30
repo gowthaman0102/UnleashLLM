@@ -16,6 +16,15 @@ import type {
   LiveHealthResponse,
 } from "@/types/health";
 import type {
+  ReportCreateRequest,
+  ReportDetail,
+  ReportExportFormat,
+  ReportFilterParams,
+  ReportItem,
+  ReportRegenerateRequest,
+  ReportStatusView,
+} from "@/types/report";
+import type {
   Project,
   ProjectCreate,
   ProjectUpdate,
@@ -734,4 +743,52 @@ export function updateEvidenceCoordinates(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+}
+
+export function generateReport(data: ReportCreateRequest): Promise<ReportItem> {
+  return apiRequest<ReportItem>("/api/v1/reports", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function fetchReports(
+  filters: ReportFilterParams = {},
+): Promise<ReportItem[]> {
+  return fetchJson<ReportItem[]>(
+    `/api/v1/reports${buildQueryString(filters)}`,
+  );
+}
+
+export function fetchReportDetail(reportId: string): Promise<ReportDetail> {
+  return fetchJson<ReportDetail>(`/api/v1/reports/${reportId}`);
+}
+
+export function fetchReportStatus(reportId: string): Promise<ReportStatusView> {
+  return fetchJson<ReportStatusView>(`/api/v1/reports/${reportId}/status`);
+}
+
+export function regenerateReport(
+  reportId: string,
+  data: ReportRegenerateRequest = {},
+): Promise<ReportItem> {
+  return apiRequest<ReportItem>(`/api/v1/reports/${reportId}/regenerate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteReport(reportId: string): Promise<void> {
+  await apiRequest<void>(`/api/v1/reports/${reportId}`, {
+    method: "DELETE",
+  });
+}
+
+export function getReportDownloadUrl(
+  reportId: string,
+  format: ReportExportFormat,
+): string {
+  return `${getApiBaseUrl()}/api/v1/reports/${reportId}/download/${format}`;
 }

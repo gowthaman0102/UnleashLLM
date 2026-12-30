@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from app.models.evidence import Evidence
     from app.models.finding import Finding
     from app.models.geospatial import GeospatialSite
+    from app.models.report import Report
     from app.models.user import User
 
 
@@ -70,5 +71,8 @@ class Project(UUIDMixin, TimestampMixin, Base):
         back_populates="project", cascade="all, delete-orphan"
     )
     geospatial_sites: Mapped[list["GeospatialSite"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan"
+    )
+    reports: Mapped[list["Report"]] = relationship(
         back_populates="project", cascade="all, delete-orphan"
     )

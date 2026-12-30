@@ -13,6 +13,7 @@ from app.models import (
     Finding,
     GeospatialSite,
     Project,
+    Report,
     Review,
     User,
 )
@@ -29,6 +30,7 @@ def test_initial_model_tables_are_registered() -> None:
         "evidence_assessments",
         "findings",
         "geospatial_sites",
+        "reports",
         "reviews",
         "audit_events",
     }
@@ -44,6 +46,7 @@ def test_project_relationships_are_defined() -> None:
         "evidence",
         "findings",
         "geospatial_sites",
+        "reports",
     }.issubset(relationships)
 
 
@@ -58,6 +61,7 @@ def test_core_model_primary_keys_and_timestamps() -> None:
         EvidenceAssessment,
         Finding,
         GeospatialSite,
+        Report,
         Review,
         AuditEvent,
     ):

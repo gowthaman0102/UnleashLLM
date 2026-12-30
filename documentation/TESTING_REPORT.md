@@ -275,6 +275,18 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Live HTTP end-to-end verification (`uvicorn` + `next start` + `ollama serve` `qwen3:4b` + PostgreSQL 18): verified `/api/v1/health/live`, `/api/v1/health`, `/api/v1/health/llm`, project coordinate rejection (`422`), document upload/extraction provenance, spatial site creation/review/buffer alerts, analytics Phase 5 indicator parity, GeoJSON & proximity queries, 10-thread concurrency HTTP reads (`200`), CORS/422 error sanitization, Next.js live HTTP `200` across `/dashboard`, `/analytics`, `/geospatial`, `/projects/{id}`, `/accountability`, and 100% synthetic record cleanup.
 - **Phase 6 tested vs. remaining limitations:** Analytics/geospatial APIs, Postgres constraints, migrations, and React components/SVG fallback canvas are automated-tested; interactive WebGL MapLibre GL rendering (`maplibre-gl`) compiles in Next.js production bundles and gracefully delegates to the SVG coordinate viewport in jsdom/non-WebGL contexts; no interactive Chromium browser E2E suite was executed; satellite / NDVI remote-sensing pipelines remain unimplemented and explicitly report `"unavailable"`.
 
+## Phase 7 validation and results (Reports & Stakeholder Communication)
+
+- Backend deterministic & PostgreSQL pytest (`pytest -v`, opt-in live Ollama skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `70 passed, 2 skipped` (`test_reports_api.py` covering CSV formula injection defense, HTML XSS escaping, path-traversal filename guards, bilingual Tamil/English multipage PDF layout & PyMuPDF `Story` fallback, all 8 report types, snapshot immutability after post-v1 data edits, version regeneration `v1 -> v2`, Ollama unavailable fallback vs generated summary, `422`/`404`/`409` validation, failure artifact cleanup, sanitized public error messages, and `recover_orphaned_reports`).
+- Backend live Ollama + PostgreSQL integration (`RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py` with local `ollama serve` on `11434`): `2 passed` (`63.93s`).
+- Backend Ruff format/lint (`114 files left unchanged`, `All checks passed!`) and `python -m compileall -q app tests`: passed.
+- Alembic migration verification on PostgreSQL 18:
+  - Working DB (`public` schema): `20261230_0011 (head)` confirmed across `19` tables; pre-existing user records intact (`2` projects, `4` documents, `48` pages, `6` commitments).
+  - Isolated schema (`mig_test_isolated_verify`, dropped cleanly): `0001 -> 20261230_0011 (head) -> downgrade 20261230_0010 -> upgrade 20261230_0011 (head)` verified cleanly.
+- Frontend Vitest (`npm test`): `56 passed` across `17` test files (`reports-api.test.ts`, `reports-workspace.test.tsx`, plus all Phase 1–6 suites).
+- Frontend ESLint (`npm run lint`) and Next.js `16.5.3` Turbopack production build (`npm run build`): passed (`0` lint/TypeScript errors; built `16` static/partial pages including `/reports`).
+- Live HTTP end-to-end verification (`uvicorn` + `next start` + `ollama serve` `qwen3:4b` + PostgreSQL 18): verified EN comprehensive PDF (`2` pages, `chromium_skia` with verbatim project & document refs via `fitz`), CSV (`UTF-8 BOM`), JSON provenance, Tamil `v2` regeneration with live `qwen3:4b` AI summary (`3` pages, `சுற்றுச்சூழல்` extracted cleanly via `fitz`), history filters, `422`/`404` checks, Next.js HTTP `200` on `/reports`, `/dashboard`, `/analytics`, `/geospatial`, `/projects/{id}`, and 100% synthetic record + file cleanup (`storage/uploads` and `storage/reports` restored cleanly).
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

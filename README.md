@@ -220,13 +220,24 @@ Phase 6 adds deterministic cross-project portfolio analytics, WGS84 spatial site
 - **Geospatial Intelligence (`backend/app/services/geospatial_service.py`):** `geospatial_sites` table (`0010`) with source provenance (`source_document_id`, `commitment_id`, `evidence_id`) and human verification (`POST /api/v1/geospatial/sites/{site_id}/review`), `GET/POST /api/v1/projects/{project_id}/sites`, `PATCH/DELETE /api/v1/geospatial/sites/{site_id}`, `PATCH /api/v1/evidence/{evidence_id}/coordinates`, and RFC 7946 GeoJSON `GET /api/v1/geospatial/map` supporting bounding box (`bbox`) and Haversine proximity search (`near_lat`, `near_lon`, `radius_km`), advisory buffer alerts, regional rollups, unmapped project lists, and explicit satellite unavailability status.
 - **Frontend Views:** Next.js `/analytics` (interactive SVG charts & filterable portfolio comparisons), `/geospatial` (dual-mode MapLibre GL WebGL vector/GeoJSON viewer with interactive SVG fallback, proximity filters, spatial advisories, and explicit satellite-unavailability banner), upgraded `/dashboard` portfolio summary widget, and `ProjectGeospatialPanel` on `/projects/[id]`.
 
-#### Known limitations (Phase 6)
+### Phase 7: Reports and Stakeholder Communication
 
-- Authentication/RBAC, multi-user permissions, downloadable stakeholder report bundles (Phase 7), OCR for scanned image-only PDFs, and vector/RAG retrieval are not yet implemented.
-- Satellite imagery and remote-sensing verification (Sentinel-2 / NDVI / land-cover change detection) remain unavailable and are explicitly reported as `"unavailable"` in both the API (`satellite_integration`) and UI; maps display PostgreSQL coordinates only (with optional user-toggled OSM raster overlay).
+Phase 7 adds persistent, versioned, bilingual (English `en` and Tamil `ta`) stakeholder accountability reporting and exports (`20261230_0011`):
+
+- **Report Types & Immutable Snapshots (`reports` table, `report_data_builder.py`):** Supports `project_accountability`, `environmental_commitments`, `evidence_verification`, `promise_drift_discrepancy`, `environmental_analytics`, `geospatial_project`, `comprehensive_project`, and `portfolio_accountability`. Captures immutable database-grounded JSON snapshots, SHA-256 checksums, page counts, provenance stages (separating AI extraction/assessments and unconfirmed discrepancies from human-confirmed records), and overdue deadlines.
+- **Bilingual PDF, CSV, and JSON Exports (`report_pdf_renderer.py`, `report_export_service.py`):** Generates paginated TerraTrace AI PDFs with running headers/footers, repeated `<thead>` table headers, and HarfBuzz Tamil Unicode shaping (`chromium_skia` using local Chromium/Edge with fallback to `pymupdf_story`), UTF-8 BOM CSV exports with formula-injection neutralization, and machine-readable JSON exports stored atomically under `REPORT_DIR` (`storage/reports`).
+- **Executive Summary & Lifecycle (`report_summary_service.py`, `report_job_manager.py`, `api/v1/reports.py`):** Deterministic English/Tamil executive summaries by default with optional local `qwen3:4b` narrative enrichment (`include_ai_summary=true`) that falls back safely when Ollama is unavailable. Endpoints: `POST /api/v1/reports`, `GET /api/v1/reports`, `GET /api/v1/reports/{id}`, `GET /api/v1/reports/{id}/status`, `POST /api/v1/reports/{id}/regenerate`, `DELETE /api/v1/reports/{id}`, `GET /api/v1/reports/{id}/download/{pdf|csv|json}`, and `/export/csv`, `/export/json`.
+- **Frontend Reports Console:** Next.js `/reports` workspace integrated into sidebar navigation, `/dashboard` quick links, and `/projects/[id]` (`Stakeholder reports`), supporting type/scope/period/language generation, live polling, history filtering, version regeneration, SHA-256 inspection, and artifact downloads.
+
+#### Known limitations (Phase 7)
+
+- Authentication/RBAC and multi-user authorization controls remain unimplemented (planned for Phase 8; single-user local prototype).
+- Satellite imagery and remote-sensing verification (Sentinel-2 / NDVI / land-cover change detection) remain unavailable and are explicitly reported as `"unavailable"` in API responses, UI maps, and generated reports.
+- OCR for scanned image-only PDFs and vector/RAG retrieval remain unimplemented.
+- High-fidelity HarfBuzz Tamil PDF text extractability (`ToUnicode` search/copy-paste) uses local headless Chrome/Edge when available; environments without Chrome/Edge use the PyMuPDF `Story` fallback (`pymupdf_story`), which renders Tamil glyph shapes visually cleanly via `Nirmala.ttc`/`NotoSansTamil` but produces limited `ToUnicode` ligature copy-paste mappings.
 - Identical duplicate monitoring reports uploaded for the same period and location will sum cumulatively in deterministic shortfall checks unless a human reviewer rejects the duplicate evidence item.
 - Strict verbatim source-quote provenance verification rejects AI candidates when the local model paraphrases or reorders source sentences instead of quoting verbatim.
-- Real LLM extraction and matching require `ollama serve` running locally on port `11434` with `qwen3:4b` installed.
+- Real LLM extraction, matching, and optional AI report narratives require `ollama serve` running locally on port `11434` with `qwen3:4b` installed.
 
 ## Safety and data labeling
 

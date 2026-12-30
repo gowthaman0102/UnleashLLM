@@ -65,7 +65,13 @@ function ProjectDetailContent() {
                   {project.project_type} · {project.location}
                 </p>
               </div>
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href={`/reports?project_id=${project.id}`}
+                  className="rounded-lg border border-[#0f766e] bg-[#edf4f1] px-4 py-2 text-sm font-semibold text-[#12372a]"
+                >
+                  Stakeholder reports
+                </Link>
                 <Link
                   href={`/projects/${project.id}/edit`}
                   className="rounded-lg border border-[#b8cbc5] px-4 py-2 text-sm font-semibold text-[#12372a]"

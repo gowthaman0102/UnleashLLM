@@ -71,6 +71,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
           >
             Geospatial
           </Link>
+          <Link
+            href="/reports"
+            className="rounded-lg px-4 py-3 text-white/80 hover:bg-white/10"
+          >
+            Reports
+          </Link>
         </nav>
       </aside>
       <div className="lg:pl-72">

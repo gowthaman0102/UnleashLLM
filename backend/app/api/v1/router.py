@@ -10,6 +10,7 @@ from app.api.v1.evidence import router as evidence_router
 from app.api.v1.geospatial import router as geospatial_router
 from app.api.v1.health import router as health_router
 from app.api.v1.projects import router as projects_router
+from app.api.v1.reports import router as reports_router
 
 api_router = APIRouter()
 api_router.include_router(health_router, tags=["health"])
@@ -20,3 +21,4 @@ api_router.include_router(evidence_router)
 api_router.include_router(accountability_router)
 api_router.include_router(analytics_router)
 api_router.include_router(geospatial_router)
+api_router.include_router(reports_router)

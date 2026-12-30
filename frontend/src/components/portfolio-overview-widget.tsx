@@ -86,6 +86,9 @@ export function PortfolioOverviewWidget() {
         <Link href="/accountability" className="text-[#517166] hover:underline">
           Open accountability console →
         </Link>
+        <Link href="/reports" className="text-[#0f766e] hover:underline">
+          Generate stakeholder reports →
+        </Link>
       </div>
     </div>
   );
