@@ -14,6 +14,7 @@ Phase 4 — AI-Powered Environmental Commitment Extraction and Human Review (Sta
 - Current branch: `main`
 - Alembic revision: `20261230_0006 (head)`
 - Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
+- Phase 3 DOCX extraction repair: fixed `DTD_ENTITY` false positive on prose `"system"`/`"public"`, Windows supervisor exception preservation/error taxonomy, 64-bit Win32 `ctypes` `wintypes` signatures, Windows worker exit detection, relative `extraction_temp_dir` alignment, and temp cleanup ordering; verified live on existing project/DOCX and `qwen3:4b`.
 
 ## Environment
 

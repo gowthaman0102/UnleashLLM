@@ -296,3 +296,126 @@ def test_duplicate_reextract_and_hash_mismatch(tmp_path: Path, monkeypatch) -> N
             delete_project(db, project.id)
             for path in tmp_path.iterdir():
                 path.unlink()
+
+
+def docx_with_system_and_public_words_bytes() -> bytes:
+    """Create a valid DOCX containing prose words 'system' and 'public' plus a table."""
+    document = Document()
+    document.add_paragraph(
+        "The proponent shall install an effluent treatment system and hold a public hearing."
+    )
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Monitoring System"
+    table.cell(0, 1).text = "Public Disclosure"
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+def docx_with_doctype_bytes() -> bytes:
+    """Create a DOCX containing an actual XML DOCTYPE declaration."""
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Override PartName="/word/document.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            "</Types>",
+        )
+        archive.writestr(
+            "word/document.xml",
+            '<?xml version="1.0"?>'
+            '<!DOCTYPE document SYSTEM "http://example.invalid/xxe.dtd">'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>',
+        )
+    return buffer.getvalue()
+
+
+def test_docx_prose_with_system_and_public_extracts_while_real_doctype_is_rejected(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from app.core.config import settings
+    from app.models.document import DocumentExtractionRun, DocumentPage
+
+    monkeypatch.setattr(settings, "upload_dir", str(tmp_path))
+    with SessionLocal() as db:
+        project = create_project(
+            db,
+            ProjectCreate(
+                name="DOCX regression project",
+                project_type="Synthetic",
+                proponent="Synthetic",
+                location="Synthetic",
+            ),
+        )
+        try:
+            valid_bytes = docx_with_system_and_public_words_bytes()
+            valid_doc = upload_document(
+                db,
+                project.id,
+                upload_file(
+                    "system_public.docx",
+                    valid_bytes,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ),
+                valid_bytes,
+            )
+            run = extract_document(db, valid_doc.id)
+            assert run.status == "processed"
+            assert run.error_code is None
+            pages = (
+                db.query(DocumentPage)
+                .filter_by(extraction_run_id=run.id)
+                .order_by(DocumentPage.source_section_index.asc())
+                .all()
+            )
+            assert len(pages) == 2
+            assert pages[0].source_section == "paragraph"
+            assert "treatment system" in pages[0].extracted_text
+            assert pages[1].source_section == "table"
+            assert "Public Disclosure" in pages[1].extracted_text
+
+            xxe_bytes = docx_with_doctype_bytes()
+            xxe_doc = upload_document(
+                db,
+                project.id,
+                upload_file(
+                    "xxe.docx",
+                    xxe_bytes,
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                ),
+                xxe_bytes,
+            )
+            try:
+                extract_document(db, xxe_doc.id)
+            except HTTPException as exc:
+                assert exc.status_code == 422
+                assert exc.detail["code"] == "DOCX_VALIDATION_FAILED"
+            else:
+                raise AssertionError("DOCX with DOCTYPE should fail")
+            xxe_run = (
+                db.query(DocumentExtractionRun).filter_by(document_id=xxe_doc.id).one()
+            )
+            assert xxe_run.status == "failed"
+            assert xxe_run.error_code == "DOCX_VALIDATION_FAILED"
+            assert "timeout" not in (xxe_run.public_error or "").lower()
+            assert "DTD/entity" in (xxe_run.error or "")
+
+            # Verify HTTP API returns clean structured JSON error (not stringified dict)
+            from fastapi.testclient import TestClient
+            from app.main import app
+
+            with TestClient(app) as client:
+                http_res = client.post(f"/api/v1/documents/{xxe_doc.id}/extract")
+                assert http_res.status_code == 422
+                err_body = http_res.json()
+                assert err_body["error"]["code"] == "DOCX_VALIDATION_FAILED"
+                assert (
+                    err_body["error"]["message"]
+                    == "DOCX document failed structural safety validation."
+                )
+        finally:
+            delete_project(db, project.id)
+            for path in tmp_path.iterdir():
+                path.unlink()

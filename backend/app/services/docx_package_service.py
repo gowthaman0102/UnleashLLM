@@ -16,7 +16,7 @@ REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 DTD_ENTITY = re.compile(
-    rb"<!\s*(?:DOCTYPE|ENTITY)|\b(?:SYSTEM|PUBLIC)\b",
+    rb"<!\s*(?:DOCTYPE|ENTITY)\b",
     re.IGNORECASE,
 )
 
@@ -65,9 +65,14 @@ def _parse_xml(raw: bytes, entry_name: str) -> etree._Element:
         huge_tree=False,
     )
     try:
-        return etree.fromstring(raw, parser=parser)
+        root = etree.fromstring(raw, parser=parser)
     except etree.XMLSyntaxError as exc:
         raise ValueError(f"Invalid XML in {entry_name}.") from exc
+    if root.getroottree().docinfo.doctype:
+        raise ValueError(f"DTD/entity declarations rejected in {entry_name}.")
+    if any(True for _ in root.iter(etree.Entity)):
+        raise ValueError(f"DTD/entity declarations rejected in {entry_name}.")
+    return root
 
 
 def validate_docx_package(path: Path) -> None:
@@ -108,7 +113,6 @@ def validate_docx_package(path: Path) -> None:
                     lowered.startswith("word/vbaproject.bin")
                     or lowered.startswith("word/embeddings/")
                     or lowered.startswith("word/oleobject")
-                    or lowered.startswith("word/activex/")
                     or lowered.startswith("word/activex/")
                 ):
                     raise ValueError(

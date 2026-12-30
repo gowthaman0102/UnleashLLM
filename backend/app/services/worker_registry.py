@@ -12,9 +12,48 @@ from uuid import UUID
 
 from app.core.config import ROOT_DIR, settings
 
+_KERNEL32_NT = None
 
-def root_dir() -> Path:
-    configured = Path(settings.extraction_temp_dir)
+
+def _get_kernel32():
+    """Return Windows kernel32 DLL with explicit 64-bit-safe wintypes signatures."""
+    global _KERNEL32_NT
+    if _KERNEL32_NT is None:
+        import ctypes
+        from ctypes import wintypes
+
+        dll = ctypes.WinDLL("kernel32", use_last_error=True)
+        dll.OpenProcess.argtypes = [
+            wintypes.DWORD,
+            wintypes.BOOL,
+            wintypes.DWORD,
+        ]
+        dll.OpenProcess.restype = wintypes.HANDLE
+        dll.GetProcessTimes.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.FILETIME),
+            ctypes.POINTER(wintypes.FILETIME),
+            ctypes.POINTER(wintypes.FILETIME),
+            ctypes.POINTER(wintypes.FILETIME),
+        ]
+        dll.GetProcessTimes.restype = wintypes.BOOL
+        dll.GetExitCodeProcess.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        dll.GetExitCodeProcess.restype = wintypes.BOOL
+        dll.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        dll.TerminateProcess.restype = wintypes.BOOL
+        dll.CloseHandle.argtypes = [wintypes.HANDLE]
+        dll.CloseHandle.restype = wintypes.BOOL
+        _KERNEL32_NT = dll
+    return _KERNEL32_NT
+
+
+def root_dir(configured_root: Path | str | None = None) -> Path:
+    configured = Path(
+        configured_root if configured_root is not None else settings.extraction_temp_dir
+    )
     if not configured.is_absolute():
         configured = ROOT_DIR / configured
     return configured.resolve()
@@ -25,7 +64,7 @@ def run_dir(
     worker_token: str,
     configured_root: Path | None = None,
 ) -> Path:
-    return (configured_root or root_dir()) / str(run_id) / worker_token
+    return root_dir(configured_root) / str(run_id) / worker_token
 
 
 def registry_path(
@@ -86,25 +125,27 @@ def process_start_time(pid: int) -> str | None:
             import ctypes
             from ctypes import wintypes
 
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32 = _get_kernel32()
             process = kernel32.OpenProcess(0x1000, False, pid)
             if not process:
                 return None
-            creation = wintypes.FILETIME()
-            exit_time = wintypes.FILETIME()
-            kernel_time = wintypes.FILETIME()
-            user_time = wintypes.FILETIME()
-            result = kernel32.GetProcessTimes(
-                process,
-                ctypes.byref(creation),
-                ctypes.byref(exit_time),
-                ctypes.byref(kernel_time),
-                ctypes.byref(user_time),
-            )
-            kernel32.CloseHandle(process)
-            if not result:
-                return None
-            return f"{creation.dwHighDateTime}:{creation.dwLowDateTime}"
+            try:
+                creation = wintypes.FILETIME()
+                exit_time = wintypes.FILETIME()
+                kernel_time = wintypes.FILETIME()
+                user_time = wintypes.FILETIME()
+                result = kernel32.GetProcessTimes(
+                    process,
+                    ctypes.byref(creation),
+                    ctypes.byref(exit_time),
+                    ctypes.byref(kernel_time),
+                    ctypes.byref(user_time),
+                )
+                if not result:
+                    return None
+                return f"{creation.dwHighDateTime}:{creation.dwLowDateTime}"
+            finally:
+                kernel32.CloseHandle(process)
         except (OSError, AttributeError):
             return None
     try:
@@ -121,15 +162,18 @@ def process_is_alive(pid: int, expected_start_time: str) -> bool:
     if os.name == "nt":
         try:
             import ctypes
+            from ctypes import wintypes
 
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32 = _get_kernel32()
             process = kernel32.OpenProcess(0x1000, False, pid)
             if not process:
                 return False
-            exit_code = ctypes.c_ulong()
-            result = kernel32.GetExitCodeProcess(process, ctypes.byref(exit_code))
-            kernel32.CloseHandle(process)
-            return bool(result) and exit_code.value == 259
+            try:
+                exit_code = wintypes.DWORD()
+                result = kernel32.GetExitCodeProcess(process, ctypes.byref(exit_code))
+                return bool(result) and exit_code.value == 259
+            finally:
+                kernel32.CloseHandle(process)
         except (OSError, AttributeError):
             return False
     try:
@@ -144,13 +188,13 @@ def terminate_worker(pid: int, process_start_time: str) -> None:
         return
     if os.name == "nt":
         try:
-            import ctypes
-
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32 = _get_kernel32()
             process = kernel32.OpenProcess(0x0001, False, pid)
             if process:
-                kernel32.TerminateProcess(process, 1)
-                kernel32.CloseHandle(process)
+                try:
+                    kernel32.TerminateProcess(process, 1)
+                finally:
+                    kernel32.CloseHandle(process)
         except OSError:
             return
     else:

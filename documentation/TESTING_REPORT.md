@@ -222,6 +222,19 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Frontend ESLint: passed (`0` errors).
 - Frontend production build (`next build`): passed (generated `/`, `/commitments`, `/dashboard`, `/projects`, `/projects/[id]`, `/projects/[id]/edit`, `/projects/new`).
 
+## Phase 3 DOCX extraction failure repair validation
+
+- Reproduced the exact failure on `TerraTrace_Sample_Environmental_Commitments (2).docx` (`3709e84e-6d60-4906-a05c-e19cc17c7218`): `DTD_ENTITY` regex in `docx_package_service.py` matched the prose word `"system"` (`"treatment system"`), raising `ValueError: DTD/entity declarations rejected in word/document.xml.`; `run_extraction_process` then caught and replaced that exception with `"Extraction process timeout or supervisor failure."`, causing `extraction_service.py` (`"timeout" in str(exc).lower()`) to misclassify it as `EXTRACTION_TIMEOUT`.
+- Added regression tests covering DOCX prose containing `"system"` and `"public"`, real XML `<!DOCTYPE ...>` XXE rejection (`DOCX_VALIDATION_FAILED` + clean structured HTTP JSON error), preserved worker execution errors, fast Windows worker exit detection, supervisor startup/IPC errors, and temp-directory cleanup.
+- Backend pytest: `55 passed, 1 skipped` (opt-in live Ollama test) in 40.89s; Ruff check, Ruff format check, and `python -m compileall -q app tests` passed.
+- Frontend Vitest: `33 passed` across `9` files; ESLint and `next build` passed.
+- Live Windows integration against existing project `fe535e26-6a66-4a93-8d0b-d3b297aed4c0` and `TerraTrace_Sample_Environmental_Commitments (2).docx` (`3709e84e-6d60-4906-a05c-e19cc17c7218`) over detached `uvicorn` + `next start` + local Ollama (`qwen3:4b`) + PostgreSQL 18:
+  - `POST /api/v1/documents/3709e84e-6d60-4906-a05c-e19cc17c7218/extract` returned HTTP `200`, `status: "processed"`, extracted `24` paragraph pages (`page_number = 1`).
+  - Explicit re-extraction (`?reextract=true`) returned HTTP `200`, `trigger_type: "explicit_reextract"`, bringing run history to `5` runs.
+  - Frontend routes `/`, `/dashboard`, `/projects`, `/projects/fe535e26-6a66-4a93-8d0b-d3b297aed4c0`, and `/commitments` returned HTTP `200`.
+  - Phase 4 `POST /api/v1/documents/3709e84e-6d60-4906-a05c-e19cc17c7218/commitments/extract` returned HTTP `202` and completed via `qwen3:4b` with `6` extracted commitments persisted (`pending_review`).
+  - `RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py` passed (`1 passed` in 18.72s).
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

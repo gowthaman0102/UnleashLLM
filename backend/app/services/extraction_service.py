@@ -2,7 +2,9 @@
 
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+import logging
 from pathlib import Path
+import time
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -12,11 +14,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ROOT_DIR, settings
 from app.models.document import Document, DocumentExtractionRun, DocumentPage
-from app.services.extraction_process_manager import run_extraction_process
+from app.services.extraction_process_manager import (
+    ExtractionProcessError,
+    WorkerExecutionError,
+    run_extraction_process,
+)
 from app.services.worker_registry import (
     process_is_alive,
     read_registry,
 )
+
+logger = logging.getLogger(__name__)
 
 METHOD_VERSIONS = {
     "pdf": "pymupdf-1.26.7",
@@ -45,6 +53,48 @@ def _safe_path(document: Document) -> Path:
 
 def _hash_matches(path: Path, expected: str) -> bool:
     return sha256(path.read_bytes()).hexdigest() == expected
+
+
+def _classify_extraction_failure(exc: Exception) -> tuple[str, str]:
+    """Map internal extraction/process exceptions to sanitized error codes and public messages."""
+    if isinstance(exc, WorkerExecutionError):
+        msg_lower = str(exc).lower()
+        if "encrypted pdf" in msg_lower:
+            return (
+                "ENCRYPTED_PDF",
+                "Encrypted PDF requires a password and cannot be extracted.",
+            )
+        if "exceeds maximum" in msg_lower or "exceeds configured" in msg_lower:
+            return (
+                "EXTRACTION_LIMIT_EXCEEDED",
+                "Document exceeds configured extraction limits.",
+            )
+        if any(
+            token in msg_lower
+            for token in (
+                "docx",
+                "dtd/entity",
+                "content types",
+                "relationship",
+                "zip",
+                "word/",
+            )
+        ):
+            return (
+                "DOCX_VALIDATION_FAILED",
+                "DOCX document failed structural safety validation.",
+            )
+        if "unsupported document type" in msg_lower:
+            return "UNSUPPORTED_DOCUMENT_TYPE", "Unsupported document type."
+        return (
+            "EXTRACTION_FAILED",
+            "Extraction failed. Verify that the uploaded file is valid and uncorrupted.",
+        )
+
+    if isinstance(exc, ExtractionProcessError):
+        return exc.error_code, exc.public_message
+
+    return "EXTRACTION_FAILED", "Extraction failed."
 
 
 def extract_document(
@@ -142,6 +192,7 @@ def extract_document(
             ) from exc
         raise
     db.refresh(run)
+    started_monotonic = time.monotonic()
     try:
         result = run_extraction_process(
             run.id,
@@ -201,6 +252,8 @@ def extract_document(
         run.status = result_status
         document.status = result_status
         document.extraction_error = warning_text
+        document.extraction_error_code = None
+        document.public_extraction_error = None
         db.commit()
         db.refresh(run)
         return run
@@ -208,15 +261,20 @@ def extract_document(
         db.rollback()
         run = db.get(DocumentExtractionRun, run.id)
         document = db.get(Document, document_id)
-        error_code = (
-            "EXTRACTION_TIMEOUT"
-            if "timeout" in str(exc).lower()
-            else "EXTRACTION_FAILED"
-        )
-        public_error = (
-            "Extraction timed out."
-            if error_code == "EXTRACTION_TIMEOUT"
-            else "Extraction failed."
+        error_code, public_error = _classify_extraction_failure(exc)
+        elapsed_ms = int((time.monotonic() - started_monotonic) * 1000)
+        logger.error(
+            "Document text extraction failed",
+            extra={
+                "run_id": str(run.id),
+                "document_id": str(document_id),
+                "worker_pid": getattr(exc, "worker_pid", None),
+                "supervisor_pid": getattr(exc, "supervisor_pid", None),
+                "failure_category": getattr(exc, "failure_category", "execution"),
+                "exception_type": type(exc).__name__,
+                "error_code": error_code,
+                "elapsed_ms": elapsed_ms,
+            },
         )
         failed = db.execute(
             update(DocumentExtractionRun)
