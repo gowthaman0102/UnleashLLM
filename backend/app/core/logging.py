@@ -8,6 +8,20 @@ from typing import Any
 from app.core.config import settings
 
 
+_SAFE_EXTRA_FIELDS = (
+    "request_id",
+    "run_id",
+    "document_id",
+    "project_id",
+    "worker_pid",
+    "supervisor_pid",
+    "failure_category",
+    "exception_type",
+    "error_code",
+    "elapsed_ms",
+)
+
+
 class JsonFormatter(logging.Formatter):
     """Render log records as JSON for structured log ingestion."""
 
@@ -18,8 +32,10 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
-        if hasattr(record, "request_id"):
-            payload["request_id"] = record.request_id
+        for key in _SAFE_EXTRA_FIELDS:
+            value = getattr(record, key, None)
+            if value is not None:
+                payload[key] = value
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=True)

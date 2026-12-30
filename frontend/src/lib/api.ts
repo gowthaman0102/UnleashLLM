@@ -9,7 +9,10 @@ import type {
   ProjectStatus,
 } from "@/types/project";
 import type {
+  DocumentMetadataUpdatePayload,
   DocumentPage,
+  DocumentRole,
+  DocumentUploadMetadata,
   ExtractionRun,
   ProjectDocument,
 } from "@/types/document";
@@ -125,22 +128,64 @@ export async function deleteProject(id: string): Promise<void> {
   await apiRequest<void>(`/api/v1/projects/${id}`, { method: "DELETE" });
 }
 
-export function fetchProjectDocuments(projectId: string): Promise<ProjectDocument[]> {
+export function fetchProjectDocuments(
+  projectId: string,
+  documentRole?: DocumentRole,
+): Promise<ProjectDocument[]> {
+  const query = documentRole
+    ? `?document_role=${encodeURIComponent(documentRole)}`
+    : "";
   return fetchJson<ProjectDocument[]>(
-    `/api/v1/projects/${projectId}/documents`,
+    `/api/v1/projects/${projectId}/documents${query}`,
   );
 }
 
 export async function uploadProjectDocument(
   projectId: string,
   file: File,
+  metadata?: DocumentUploadMetadata,
 ): Promise<ProjectDocument> {
   const form = new FormData();
   form.append("file", file);
+  if (metadata?.document_role) {
+    form.append("document_role", metadata.document_role);
+  }
+  if (metadata?.document_date) {
+    form.append("document_date", metadata.document_date);
+  }
+  if (metadata?.reporting_period_start) {
+    form.append("reporting_period_start", metadata.reporting_period_start);
+  }
+  if (metadata?.reporting_period_end) {
+    form.append("reporting_period_end", metadata.reporting_period_end);
+  }
+  if (metadata?.description) {
+    form.append("description", metadata.description);
+  }
   return apiRequest<ProjectDocument>(
     `/api/v1/projects/${projectId}/documents`,
     { method: "POST", body: form },
   );
+}
+
+export function updateDocumentMetadata(
+  documentId: string,
+  data: DocumentMetadataUpdatePayload,
+): Promise<ProjectDocument> {
+  return apiRequest<ProjectDocument>(
+    `/api/v1/documents/${documentId}/metadata`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export async function deleteProjectDocument(documentId: string): Promise<void> {
+  await apiRequest<void>(`/api/v1/documents/${documentId}`, {
+    method: "DELETE",
+  });
 }
 
 export function extractDocument(

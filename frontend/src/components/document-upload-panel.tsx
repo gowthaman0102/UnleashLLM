@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
+  deleteProjectDocument,
   extractDocument,
   fetchDocumentPages,
   fetchExtractionRunPages,
@@ -14,6 +16,7 @@ import {
 } from "@/lib/api";
 import type {
   DocumentPage,
+  DocumentRole,
   ExtractionRun,
   ProjectDocument,
 } from "@/types/document";
@@ -36,8 +39,16 @@ type Props = {
 export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [documentRole, setDocumentRole] =
+    useState<DocumentRole>("commitment_source");
+  const [documentDate, setDocumentDate] = useState("");
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  const [description, setDescription] = useState("");
+  const [roleFilter, setRoleFilter] = useState<DocumentRole | "">("");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
@@ -49,18 +60,24 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setDocuments(await fetchProjectDocuments(projectId));
+      const items = roleFilter
+        ? await fetchProjectDocuments(projectId, roleFilter)
+        : await fetchProjectDocuments(projectId);
+      setDocuments(items);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load documents.");
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, roleFilter]);
 
   useEffect(() => {
     let active = true;
-    fetchProjectDocuments(projectId)
+    const req = roleFilter
+      ? fetchProjectDocuments(projectId, roleFilter)
+      : fetchProjectDocuments(projectId);
+    req
       .then((items) => {
         if (active) setDocuments(items);
       })
@@ -79,7 +96,7 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
     return () => {
       active = false;
     };
-  }, [projectId]);
+  }, [projectId, roleFilter]);
 
   function selectFile(selected: File | null) {
     setError(null);
@@ -104,19 +121,71 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
 
   async function upload() {
     if (!file) return;
+    if (periodStart && periodEnd && periodEnd < periodStart) {
+      setError("Reporting period end date must be on or after start date.");
+      return;
+    }
     setUploading(true);
     setError(null);
     setSuccess(null);
     try {
-      await uploadProjectDocument(projectId, file);
+      const hasOptionalMeta =
+        documentRole !== "commitment_source" ||
+        Boolean(documentDate) ||
+        Boolean(periodStart) ||
+        Boolean(periodEnd) ||
+        Boolean(description.trim());
+      if (hasOptionalMeta) {
+        await uploadProjectDocument(projectId, file, {
+          document_role: documentRole,
+          document_date: documentDate || undefined,
+          reporting_period_start: periodStart || undefined,
+          reporting_period_end: periodEnd || undefined,
+          description: description.trim() || undefined,
+        });
+      } else {
+        await uploadProjectDocument(projectId, file);
+      }
       setSuccess("Upload complete. Document status is uploaded.");
       setFile(null);
+      setDocumentDate("");
+      setPeriodStart("");
+      setPeriodEnd("");
+      setDescription("");
       await load();
       onDocumentsChanged?.();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Upload failed.");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function removeDocument(document: ProjectDocument) {
+    if (document.is_locked) {
+      setError(
+        document.lock_reason ??
+          "Document is referenced by verification records and cannot be deleted.",
+      );
+      return;
+    }
+    setDeletingId(document.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      await deleteProjectDocument(document.id);
+      setSuccess(`Deleted ${document.filename}.`);
+      if (selectedDocument === document.id) {
+        setSelectedDocument(null);
+      }
+      await load();
+      onDocumentsChanged?.();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to delete document.",
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -175,7 +244,64 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
       <p className="mt-2 text-sm text-[#517166]">
         Upload PDF, TXT, or DOCX files up to {MAX_UPLOAD_MB} MB. Upload stores the file and metadata only; text processing is not started.
       </p>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-xs font-medium text-[#12372a]">
+          Document role
+          <select
+            aria-label="Document role"
+            value={documentRole}
+            onChange={(event) =>
+              setDocumentRole(event.target.value as DocumentRole)
+            }
+            className="mt-1 min-h-10 w-full rounded-lg border border-[#b8cbc5] bg-white px-2 text-xs"
+          >
+            <option value="commitment_source">Commitment source</option>
+            <option value="evidence_report">Evidence report</option>
+            <option value="amendment">Amendment document</option>
+            <option value="general">General document</option>
+          </select>
+        </label>
+        <label className="text-xs font-medium text-[#12372a]">
+          Document date
+          <input
+            aria-label="Document date"
+            type="date"
+            value={documentDate}
+            onChange={(event) => setDocumentDate(event.target.value)}
+            className="mt-1 min-h-10 w-full rounded-lg border border-[#b8cbc5] bg-white px-2 text-xs"
+          />
+        </label>
+        <label className="text-xs font-medium text-[#12372a]">
+          Reporting period start
+          <input
+            aria-label="Reporting period start"
+            type="date"
+            value={periodStart}
+            onChange={(event) => setPeriodStart(event.target.value)}
+            className="mt-1 min-h-10 w-full rounded-lg border border-[#b8cbc5] bg-white px-2 text-xs"
+          />
+        </label>
+        <label className="text-xs font-medium text-[#12372a]">
+          Reporting period end
+          <input
+            aria-label="Reporting period end"
+            type="date"
+            value={periodEnd}
+            onChange={(event) => setPeriodEnd(event.target.value)}
+            className="mt-1 min-h-10 w-full rounded-lg border border-[#b8cbc5] bg-white px-2 text-xs"
+          />
+        </label>
+      </div>
+      <div className="mt-3">
+        <input
+          aria-label="Document description"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          placeholder="Optional description or reporting summary..."
+          className="min-h-10 w-full rounded-lg border border-[#b8cbc5] bg-white px-3 text-xs"
+        />
+      </div>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <input
           aria-label="Upload document file"
           type="file"
@@ -191,6 +317,26 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
       {success && <p className="mt-3 text-sm text-[#0f766e]">{success}</p>}
 
       <div className="mt-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[#517166]">
+            Uploaded documents
+          </span>
+          <select
+            aria-label="Filter documents by role"
+            value={roleFilter}
+            onChange={(event) => {
+              setLoading(true);
+              setRoleFilter(event.target.value as DocumentRole | "");
+            }}
+            className="min-h-9 rounded-lg border border-[#b8cbc5] bg-white px-2 text-xs"
+          >
+            <option value="">All document roles</option>
+            <option value="commitment_source">Commitment sources</option>
+            <option value="evidence_report">Evidence reports</option>
+            <option value="amendment">Amendments</option>
+            <option value="general">General</option>
+          </select>
+        </div>
         {loading && <p className="text-sm text-[#517166]">Loading documents…</p>}
         {!loading && documents.length === 0 && (
           <p className="rounded-lg border border-dashed border-[#b8cbc5] p-5 text-sm text-[#517166]">
@@ -204,18 +350,79 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
                 key={document.id}
                 className="rounded-lg border border-[#d8e3df] p-4"
               >
-                <p className="font-semibold text-[#12372a]">{document.filename}</p>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="font-semibold text-[#12372a]">
+                    {document.filename}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge tone="neutral">
+                      {(document.document_role ?? "commitment_source").replaceAll(
+                        "_",
+                        " ",
+                      )}
+                    </Badge>
+                    {document.is_locked && (
+                      <Badge tone="teal">protected</Badge>
+                    )}
+                  </div>
+                </div>
                 <p className="mt-1 text-xs text-[#517166]">
-                  {(document.size_bytes / 1024).toFixed(1)} KB · {document.mime_type} · {document.status}
+                  {(document.size_bytes / 1024).toFixed(1)} KB ·{" "}
+                  {document.mime_type} · {document.status}
+                  {document.document_date
+                    ? ` · dated ${document.document_date}`
+                    : ""}
+                  {document.reporting_period_start ||
+                  document.reporting_period_end
+                    ? ` · period ${document.reporting_period_start ?? "?"} to ${document.reporting_period_end ?? "?"}`
+                    : ""}
                 </p>
+                {document.description && (
+                  <p className="mt-1 text-xs text-[#517166]">
+                    {document.description}
+                  </p>
+                )}
+                {document.is_locked && document.lock_reason && (
+                  <p className="mt-1 text-xs text-[#0f766e]">
+                    {document.lock_reason}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button type="button" disabled={extracting || document.status === "processing"} onClick={() => extract(document.id)}>
-                    {document.status === "failed" ? "Retry extraction" : "Extract text"}
+                  <Button
+                    type="button"
+                    disabled={extracting || document.status === "processing"}
+                    onClick={() => extract(document.id)}
+                  >
+                    {document.status === "failed"
+                      ? "Retry extraction"
+                      : "Extract text"}
                   </Button>
-                  {document.status === "processed" || document.status === "processed_with_warning" ? (
-                    <Button type="button" disabled={extracting} onClick={() => extract(document.id, true)}>Re-extract</Button>
+                  {document.status === "processed" ||
+                  document.status === "processed_with_warning" ? (
+                    <Button
+                      type="button"
+                      disabled={extracting}
+                      onClick={() => extract(document.id, true)}
+                    >
+                      Re-extract
+                    </Button>
                   ) : null}
-                  <Button type="button" onClick={() => showHistory(document.id)}>Preview/history</Button>
+                  <Button
+                    type="button"
+                    onClick={() => showHistory(document.id)}
+                  >
+                    Preview/history
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={
+                      Boolean(document.is_locked) || deletingId === document.id
+                    }
+                    onClick={() => removeDocument(document)}
+                  >
+                    {deletingId === document.id ? "Deleting…" : "Delete"}
+                  </Button>
                 </div>
               </div>
             ))}

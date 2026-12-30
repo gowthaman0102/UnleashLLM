@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from datetime import datetime
+from datetime import date, datetime
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -32,6 +34,17 @@ class Document(UUIDMixin, TimestampMixin, Base):
     """Uploaded source document associated with a project."""
 
     __tablename__ = "documents"
+    __table_args__ = (
+        Index("ix_documents_project_role", "project_id", "document_role"),
+        CheckConstraint(
+            "document_role IN ('commitment_source','evidence_report','amendment','general')",
+            name="ck_documents_role",
+        ),
+        CheckConstraint(
+            "reporting_period_end IS NULL OR reporting_period_start IS NULL OR reporting_period_end >= reporting_period_start",
+            name="ck_documents_reporting_period",
+        ),
+    )
 
     project_id: Mapped[UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
@@ -42,6 +55,13 @@ class Document(UUIDMixin, TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     storage_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    document_role: Mapped[str] = mapped_column(
+        String(50), default="commitment_source", nullable=False
+    )
+    document_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reporting_period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reporting_period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="uploaded", nullable=False)
     extraction_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     extraction_error_code: Mapped[str | None] = mapped_column(String(50), nullable=True)

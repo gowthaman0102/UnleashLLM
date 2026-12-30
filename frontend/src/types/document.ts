@@ -1,3 +1,9 @@
+export type DocumentRole =
+  | "commitment_source"
+  | "evidence_report"
+  | "amendment"
+  | "general";
+
 export type DocumentStatus =
   | "uploaded"
   | "processing"
@@ -12,10 +18,34 @@ export type ProjectDocument = {
   mime_type: string;
   size_bytes: number;
   sha256: string;
+  document_role?: DocumentRole;
+  document_date?: string | null;
+  reporting_period_start?: string | null;
+  reporting_period_end?: string | null;
+  description?: string | null;
   status: DocumentStatus;
   extraction_error: string | null;
+  extraction_error_code?: string | null;
+  is_locked?: boolean;
+  lock_reason?: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type DocumentUploadMetadata = {
+  document_role?: DocumentRole;
+  document_date?: string;
+  reporting_period_start?: string;
+  reporting_period_end?: string;
+  description?: string;
+};
+
+export type DocumentMetadataUpdatePayload = {
+  document_role?: DocumentRole;
+  document_date?: string | null;
+  reporting_period_start?: string | null;
+  reporting_period_end?: string | null;
+  description?: string | null;
 };
 
 export type DocumentPage = {

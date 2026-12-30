@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
 import {
+  deleteProjectDocument,
   extractDocument,
   fetchDocumentPages,
   fetchExtractionRunPages,
@@ -14,6 +15,7 @@ import {
 vi.mock("@/lib/api", () => ({
   fetchProjectDocuments: vi.fn(),
   uploadProjectDocument: vi.fn(),
+  deleteProjectDocument: vi.fn(),
   extractDocument: vi.fn(),
   fetchDocumentPages: vi.fn(),
   fetchExtractionRunPages: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock("@/lib/api", () => ({
 
 const mockedFetch = vi.mocked(fetchProjectDocuments);
 const mockedUpload = vi.mocked(uploadProjectDocument);
+const mockedDelete = vi.mocked(deleteProjectDocument);
 const mockedExtract = vi.mocked(extractDocument);
 const mockedPages = vi.mocked(fetchDocumentPages);
 const mockedRunPages = vi.mocked(fetchExtractionRunPages);
@@ -30,6 +33,7 @@ const mockedRuns = vi.mocked(fetchExtractionRuns);
 beforeEach(() => {
   mockedFetch.mockReset();
   mockedUpload.mockReset();
+  mockedDelete.mockReset();
   mockedExtract.mockReset();
   mockedPages.mockReset();
   mockedRunPages.mockReset();
@@ -237,5 +241,81 @@ describe("DocumentUploadPanel", () => {
     expect(await screen.findByRole("button", { name: "Re-extract" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Preview/history" }));
     expect(await screen.findByText(/processed · txt utf8-1 · explicit_reextract/)).toBeVisible();
+  });
+
+  it("supports evidence role upload metadata, role filter, and protected delete state", async () => {
+    mockedUpload.mockResolvedValue({
+      id: "ev-doc",
+      project_id: "project-id",
+      filename: "q1_report.txt",
+      mime_type: "text/plain",
+      size_bytes: 120,
+      sha256: "hash",
+      document_role: "evidence_report",
+      document_date: "2026-04-05",
+      reporting_period_start: "2026-01-01",
+      reporting_period_end: "2026-03-31",
+      description: "Q1 report",
+      status: "uploaded",
+      extraction_error: null,
+      is_locked: true,
+      lock_reason: "Document is referenced by verified evidence records.",
+      created_at: "2026-04-05T00:00:00Z",
+      updated_at: "2026-04-05T00:00:00Z",
+    });
+    mockedFetch.mockResolvedValue([
+      {
+        id: "ev-doc",
+        project_id: "project-id",
+        filename: "q1_report.txt",
+        mime_type: "text/plain",
+        size_bytes: 120,
+        sha256: "hash",
+        document_role: "evidence_report",
+        status: "processed",
+        extraction_error: null,
+        is_locked: true,
+        lock_reason: "Document is referenced by verified evidence records.",
+        created_at: "2026-04-05T00:00:00Z",
+        updated_at: "2026-04-05T00:00:00Z",
+      },
+    ]);
+
+    render(<DocumentUploadPanel projectId="project-id" />);
+    expect(await screen.findByText("q1_report.txt")).toBeVisible();
+    expect(screen.getByText("protected")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Document role"), {
+      target: { value: "evidence_report" },
+    });
+    fireEvent.change(screen.getByLabelText("Reporting period start"), {
+      target: { value: "2026-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Reporting period end"), {
+      target: { value: "2026-03-31" },
+    });
+    const input = screen.getByLabelText("Upload document file");
+    const file = new File(["report"], "q1_report.txt", { type: "text/plain" });
+    fireEvent.change(input, { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Upload document" }));
+
+    expect(
+      await screen.findByText("Upload complete. Document status is uploaded."),
+    ).toBeVisible();
+    expect(mockedUpload).toHaveBeenCalledWith(
+      "project-id",
+      file,
+      expect.objectContaining({
+        document_role: "evidence_report",
+        reporting_period_start: "2026-01-01",
+        reporting_period_end: "2026-03-31",
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText("Filter documents by role"), {
+      target: { value: "evidence_report" },
+    });
+    expect(mockedFetch).toHaveBeenCalledWith("project-id", "evidence_report");
   });
 });
