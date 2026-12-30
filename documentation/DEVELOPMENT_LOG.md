@@ -352,3 +352,14 @@
 - **Test results:** Vitest: 33 passed across 9 files. ESLint: passed with 0 errors. Next.js production build: passed (routes `/`, `/commitments`, `/dashboard`, `/projects`, `/projects/[id]`, `/projects/[id]/edit`, `/projects/new`).
 - **Errors encountered:** Initial `eslint` flagged `react-hooks/set-state-in-effect` for `setRuns([])` inside `CommitmentExtractionPanel`'s `useEffect`; cleared runs inside the selection `onChange` handler instead.
 - **Next planned task:** Proceed to Stage 4.5 — End-to-End Live Integration (real Ollama Qwen3 + real PostgreSQL + real FastAPI + Next.js HTTP checks), full regression tests, documentation synchronization, and final repository audit.
+
+## 2026-12-30 17:35 IST — Phase 4 Stage 4.5 — Full Integration, Verification, and Documentation Synchronization
+
+- **Task objective:** Execute full end-to-end integration tests against actual Ollama (`qwen3:4b`), PostgreSQL 18, FastAPI, and Next.js; re-run all backend and frontend verification suites; ensure database and upload storage cleanliness; update all documentation; and finalize repository state.
+- **Files created:** `backend/tests/test_ollama_integration.py`.
+- **Files modified:** `backend/tests/test_commitments_api.py` (test teardown cleanup for polymorphic `Review`/`AuditEvent` rows), `README.md`, `documentation/ARCHITECTURE.md`, `documentation/IMPLEMENTATION_PLAN.md`, `documentation/PROJECT_STATUS.md`, `documentation/TESTING_REPORT.md`, `documentation/DEVELOPMENT_LOG.md`.
+- **Features implemented:** Opt-in live Ollama + PostgreSQL integration suite (`RUN_LIVE_OLLAMA_TESTS=1`) verifying real `qwen3:4b` extraction, prompt-injection resilience, PostgreSQL persistence, human editing, approval, summary counts, and clean teardown.
+- **Commands executed:** `ruff format .`, `ruff check .`, `python -m compileall -q app tests`, `pytest -q`, `RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py`, detached `ollama serve` + `uvicorn` + `next start` HTTP verification script, `npm test`, `npm run lint`, `npm run build`, PostgreSQL row count check, `git status`, `git diff --check`.
+- **Test results:** Backend pytest: `50 passed, 1 skipped` (gated live Ollama test). Live Ollama + PostgreSQL test: `1 passed` in 17.81s. Detached live HTTP suite: all frontend routes (`/` `/dashboard` `/projects` `/commitments`) `200`, health/LLM health `200`, real `qwen3:4b` extraction `202` -> `completed` (`2` candidates), edit/review/summary `200`, delete `204`. Frontend Vitest: `33 passed` across 9 files. ESLint and `next build` passed. Ruff check/format and `compileall` passed.
+- **Errors encountered:** Initial PostgreSQL teardown check detected leftover polymorphic `reviews`/`audit_events` rows from deleted test projects; cleaned orphaned test rows and updated test `finally` blocks to remove test-created review/audit records during teardown.
+- **Next planned task:** Final Stage 4.5 commit and report.

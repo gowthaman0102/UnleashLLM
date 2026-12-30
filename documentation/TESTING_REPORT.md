@@ -197,6 +197,31 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Migration 0004 downgrade with duplicate re-extraction page history was refused; Alembic remained at 0004 and schema was unchanged.
 - Duplicate synthetic page history was cleaned after verification.
 
+## Phase 4 validation
+
+- Stage 4.1: Ollama config validation, local-only loopback URL enforcement, safe JSON parsing (`<think>`/code-fence removal, non-finite rejection), mocked Ollama health/timeout/missing-model/malformed-JSON/retry/input-limit unit tests, `/api/v1/health/llm` endpoint tests, and live `ollama serve` `qwen3:4b` structured JSON verification.
+- Stage 4.2: Empty document, zero-commitment document, distinct-obligation preservation, deterministic unit normalization, strict calendar date vs. relative deadline separation, missing field null preservation, invalid/fabricated source rejection, long-document chunking/overlap/deduplication with multi-page provenance, partial/total chunk failure handling, and live `qwen3:4b` extraction with prompt-injection resistance.
+- Stage 4.3: Alembic `20261230_0006` upgrade, downgrade to `20261230_0005`, and re-upgrade on PostgreSQL 18; end-to-end API + PostgreSQL integration tests (prerequisites `422`/`404`, `202 Accepted`, polling, duplicate `409`, explicit re-extraction preserving reviewed commitments, failed run zero-persistence + error sanitization + retry, concurrent `409`, stale run recovery, `PATCH` preserving `ai_extraction_snapshot`, `POST /review` creating `Review` and `AuditEvent`, multi-filter search, cascade cleanup).
+- Stage 4.4: Frontend Vitest tests (API client, overview card, extraction polling/failure/retry, empty state, search/filter, source inspection, inline editing, approve/reject/needs_correction, error handling), ESLint, and Next.js production build.
+- Stage 4.5: Full live integration against `ollama serve` (`qwen3:4b`), PostgreSQL 18 (`terratrace_db`), detached `uvicorn` FastAPI server, and detached `next start` frontend server.
+
+## Phase 4 results
+
+- Backend deterministic/PostgreSQL pytest (`tests/test_ollama_integration.py` opt-in skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `50 passed, 1 skipped` in 18.97s.
+- Backend Ruff check: passed (`All checks passed!`).
+- Backend Ruff format check: passed (`77 files already formatted`).
+- Backend Python compilation (`python -m compileall -q app tests`): passed.
+- Alembic migration `20261230_0006 (head)`: `upgrade head` -> `downgrade 20261230_0005` -> `upgrade head` succeeded cleanly on PostgreSQL 18.
+- Live Ollama + PostgreSQL integration (`RUN_LIVE_OLLAMA_TESTS=1 pytest -v tests/test_ollama_integration.py`): `1 passed` in 17.81s (`qwen3:4b` extracted real verified commitments, ignored embedded prompt injection and completed baseline activity, persisted to PostgreSQL, edited, reviewed, and cascaded clean on project delete).
+- Detached live HTTP end-to-end verification (`ollama serve` + `uvicorn` + `next start` + PostgreSQL 18):
+  - Next.js HTTP `200` on `/`, `/dashboard`, `/projects`, `/commitments`.
+  - CORS preflight `200` for `http://localhost:3000`.
+  - `/api/v1/health/live` `200`, `/api/v1/health` `200`, `/api/v1/health/llm` `200`.
+  - Full project -> TXT upload -> text extract -> AI extract (`202`) -> `completed` (`2` candidates) -> edit -> approve -> summary (`approved: 1`) -> project delete (`204`).
+- Frontend Vitest: `33 passed` across `9` test files.
+- Frontend ESLint: passed (`0` errors).
+- Frontend production build (`next build`): passed (generated `/`, `/commitments`, `/dashboard`, `/projects`, `/projects/[id]`, `/projects/[id]/edit`, `/projects/new`).
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

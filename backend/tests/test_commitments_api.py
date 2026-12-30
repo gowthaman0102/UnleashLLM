@@ -334,7 +334,23 @@ def test_end_to_end_extraction_persistence_review_edit_and_filtering(
                     >= 2
                 )
         finally:
+            test_commitment_ids = [
+                row[0]
+                for row in db.query(Commitment.id)
+                .filter(Commitment.project_id == project_id)
+                .all()
+            ]
             delete_project(db, project_id)
+            if test_commitment_ids:
+                db.query(Review).filter(
+                    Review.reviewable_type == "commitment",
+                    Review.reviewable_id.in_(test_commitment_ids),
+                ).delete(synchronize_session=False)
+                db.query(AuditEvent).filter(
+                    AuditEvent.entity_type == "commitment",
+                    AuditEvent.entity_id.in_(test_commitment_ids),
+                ).delete(synchronize_session=False)
+                db.commit()
             for path in tmp_path.iterdir():
                 path.unlink()
 
@@ -421,7 +437,23 @@ def test_failed_extraction_persists_no_commitments_sanitizes_error_and_allows_re
                     == 2
                 )
         finally:
+            test_commitment_ids = [
+                row[0]
+                for row in db.query(Commitment.id)
+                .filter(Commitment.project_id == project_id)
+                .all()
+            ]
             delete_project(db, project_id)
+            if test_commitment_ids:
+                db.query(Review).filter(
+                    Review.reviewable_type == "commitment",
+                    Review.reviewable_id.in_(test_commitment_ids),
+                ).delete(synchronize_session=False)
+                db.query(AuditEvent).filter(
+                    AuditEvent.entity_type == "commitment",
+                    AuditEvent.entity_id.in_(test_commitment_ids),
+                ).delete(synchronize_session=False)
+                db.commit()
             for path in tmp_path.iterdir():
                 path.unlink()
 

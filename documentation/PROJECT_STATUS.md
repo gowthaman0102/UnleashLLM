@@ -1,21 +1,19 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 16:55 IST
+Last updated: 2026-12-30 17:35 IST
 
 ## Current phase
 
-Phase 3 — Stage 3 synchronous text extraction corrections — implementation complete; local commit created, remote push blocked
+Phase 4 — AI-Powered Environmental Commitment Extraction and Human Review (Stages 4.1–4.5) — complete and verified locally against PostgreSQL 18 and local Ollama (`qwen3:4b`).
 
 ## Repository state
 
 - Workspace: `D:\UnleashLLM`
-- Git repository: clean clone of the target GitHub repository
+- Git repository: local clone on `main`
 - Target remote: `https://github.com/gowthaman0102/UnleashLLM`
-- Remote state: `main` exists and points to the current GitHub commit
 - Current branch: `main`
-- Working tree: documentation synchronization pending
-- Starting commit: `6184267025b8e81360b1c08b85115e4bfeca3789`
-- Current working commit: `9e87eccadef1b4847165bc9de5717750ab37f141`
+- Alembic revision: `20261230_0006 (head)`
+- Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
 
 ## Environment
 
@@ -92,13 +90,17 @@ Phase 3 — Stage 3 synchronous text extraction corrections — implementation c
 
 ## Remaining Stage 1 synchronization
 
-- Stage 1 documentation synchronization is complete.
-- Stage 2 upload implementation and verification are complete.
-- Stage 2 implementation commit/push is complete.
-- Stage 3 extraction implementation and verification are complete.
-- Stage 3 implementation commit/push is complete.
-- Documentation synchronization commit/push and final hash/clean-tree verification remain.
+- Phase 3 Stage 1–3 implementation and synchronization complete (`bbbbaee`).
+- Phase 4 Stage 4.1 (`6ccdad6`), Stage 4.2 (`709bd33`), Stage 4.3 (`729af4a`), and Stage 4.4 (`2c412c3`) committed locally.
+- Phase 4 Stage 4.5 verification, documentation synchronization, and final local commit complete; remote push subject to GitHub authentication permissions (`403` previously observed for `gowthaman02-ai`).
+
+## Phase 4 implementation
+
+- Local-only Ollama provider abstraction (`OllamaClient`), `GET /api/v1/health/llm`, bounded retry/timeout handling, and safe JSON parsing.
+- Bounded `DocumentPage` chunking, prompt-injection boundaries, strict Pydantic validation, unit/date normalization, verified `DocumentPage` character-offset provenance, and deduplication keeping distinct commitments separate.
+- Alembic `20261230_0006` (`commitment_extraction_runs` + extended `commitments` with immutable `ai_extraction_snapshot`), bounded background job execution with concurrency protection and stale-run recovery, and REST APIs for extraction, listing/filtering, summary metrics, editing, and human review.
+- Next.js commitment overview, AI extraction runner/polling/history, multi-filter commitment review queue, source inspection drawer, inline edit form, and `/commitments` review hub.
 
 ## Next phase
 
-Stage 4 — LLM extraction/commitment analysis, only after Stage 3 acceptance and approval.
+Phase 5 — Promise Drift Detection (only after Phase 4 acceptance and approval).

@@ -72,4 +72,10 @@ Every extracted commitment, drift finding, evidence assessment, and report claim
 
 ## Current state
 
-Phase 1 provides the FastAPI/PostgreSQL foundation and initial migration. Phase 2 adds the Next.js/TypeScript/Tailwind frontend foundation, responsive navigation, landing page, dashboard shell, reusable design system, and backend health API client.
+Phase 1–3 provide the FastAPI/PostgreSQL backend, Next.js frontend, project CRUD, secure uploads, and supervised PDF/TXT/DOCX text extraction (`20261230_0005`). Phase 4 (`20261230_0006`) adds local-only Ollama + Qwen3 AI commitment extraction and human review:
+
+- **LLM Provider Isolation (`backend/app/ai/`):** Replaceable `LLMProvider` abstraction implemented by `OllamaClient` using `httpx` with `trust_env=False`, local loopback URL enforcement, configurable timeouts, exponential retry on transient/format failures, strict JSON-schema enforcement, and no silent model substitution.
+- **Prompt Injection Defense & Bounded Chunking:** Untrusted `DocumentPage` text is wrapped inside `<UNTRUSTED_DOCUMENT_DATA>` delimiters and `[SOURCE_BLOCK]` tags. `commitment_chunking.py` preserves document order, PDF/TXT/DOCX provenance conventions, character offsets, and configurable chunk/overlap limits inside `LLM_MAX_INPUT_TOKENS`.
+- **Deterministic Validation & Provenance (`commitment_validation.py`):** Pydantic schemas validate AI outputs, deterministic helpers normalize units and parse exact dates without inventing missing day/month fields, and `verify_source_references` rejects any candidate whose page/section/quote does not match a real `DocumentPage` in the target extraction run.
+- **Bounded Background Execution & Transactional Persistence (`commitment_job_manager.py`):** `POST /commitments/extract` enqueues jobs on a bounded `ThreadPoolExecutor` (`202 Accepted`) protected by PostgreSQL partial unique index `uq_commitment_extraction_one_processing`, startup stale-run recovery, and atomic commits (failed runs persist zero commitments).
+- **Human Review Accountability:** Human edits (`PATCH`) and review decisions (`POST /review`) never overwrite `ai_raw_statement` or the immutable `ai_extraction_snapshot` JSONB, and append `Review` + `AuditEvent` records.

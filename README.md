@@ -8,7 +8,7 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 3 Stage 2 — Secure document uploads is in progress. Project management remains complete.
+Phase 4 — AI-Powered Environmental Commitment Extraction and Human Review is complete. Phase 3 project management, secure document uploads, and PDF/TXT/DOCX text extraction remain operational.
 
 ## Planned architecture
 
@@ -147,6 +147,61 @@ Image-only PDF pages receive an OCR-unavailable warning. OCR is not performed. E
 Extraction uses a supervised child process with genuine timeout termination. Windows uses a verified Job Object lifecycle and process-start-time registry. Linux process groups are supported; macOS process containment is not currently verified. Hard power loss cannot guarantee cleanup. Startup cleanup protects registry entries whose worker or supervisor is still alive.
 
 DOCX paragraph/table blocks retain paragraph/table source references. DOCX ZIP/XML preflight limits entries, decompressed sizes, compression ratios, DTD/entity declarations, duplicate entries and embedded executable/active content. These preflight checks do not control python-docx's internal XML parser.
+
+### Phase 4 AI commitment extraction and human review
+
+TerraTrace AI extracts structured environmental commitments from successfully extracted `DocumentPage` records using local Ollama + Qwen3 (`qwen3:4b` default), deterministic validation, source provenance verification, PostgreSQL persistence, and human review workflows.
+
+#### Ollama and Qwen3 setup
+
+1. Install Ollama (<https://ollama.com>) and verify `ollama --version`.
+2. Pull the configured Qwen3 model:
+
+```powershell
+ollama pull qwen3:4b
+```
+
+3. Start the local Ollama API server on port `11434` (if the desktop service is not already listening):
+
+```powershell
+ollama serve
+```
+
+#### Phase 4 environment variables
+
+```text
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen3:4b
+OLLAMA_TIMEOUT_SECONDS=120
+OLLAMA_MAX_RETRIES=2
+LLM_MAX_INPUT_TOKENS=4096
+LLM_MAX_OUTPUT_TOKENS=2048
+LLM_CHUNK_SIZE_CHARS=4500
+LLM_CHUNK_OVERLAP_CHARS=400
+LLM_MAX_CONCURRENT_JOBS=2
+LLM_ENABLE_THINKING=false
+```
+
+`OLLAMA_BASE_URL` is restricted to local loopback hosts (`localhost`, `127.0.0.1`, `::1`). The frontend never communicates directly with Ollama.
+
+#### Phase 4 API endpoints
+
+- `GET /api/v1/health/llm` — Ollama connectivity and configured model check
+- `POST /api/v1/documents/{document_id}/commitments/extract` — initiate bounded background AI extraction (`202 Accepted`, `?reextract=true` for explicit re-extraction)
+- `GET /api/v1/documents/{document_id}/commitment-extraction-runs` — AI extraction run history
+- `GET /api/v1/documents/{document_id}/commitment-extraction-runs/{run_id}` — run status and chunk progress
+- `GET /api/v1/documents/{document_id}/commitments` — commitments for a document
+- `GET /api/v1/projects/{project_id}/commitments` — searchable/filterable project commitment listing
+- `GET /api/v1/projects/{project_id}/commitments/summary` — backend-derived project metrics and failed job counts
+- `GET /api/v1/commitments/{commitment_id}` — commitment detail with immutable AI baseline, review history, and source page excerpts
+- `PATCH /api/v1/commitments/{commitment_id}` — human field editing preserving `ai_extraction_snapshot`
+- `POST /api/v1/commitments/{commitment_id}/review` — human review decision (`approved`, `rejected`, `needs_correction`)
+
+#### Known limitations (Phase 4)
+
+- Scanned image-only PDF pages remain unextractable without OCR (later scope).
+- Evidence sufficiency, promise-drift detection, authentication/RBAC, and automated compliance assessments belong to subsequent phases and are intentionally out of scope.
+- Single-user local prototype; do not expose directly to untrusted public networks.
 
 ## Safety and data labeling
 

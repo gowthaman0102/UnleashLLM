@@ -85,6 +85,7 @@ Verify the existing repository and environment, establish a controlled Git workf
 - Add citation verification.
 - Save reviewable commitments.
 - Display extraction results and source citations.
+- Phase 4 complete (Stages 4.1–4.5): local-only Ollama (`qwen3:4b`) provider abstraction, `/api/v1/health/llm`, bounded chunking over `DocumentPage` records, prompt-injection boundaries, strict Pydantic + deterministic unit/date validation, verified `DocumentPage` character-offset provenance, deduplication preserving distinct obligations, Alembic `20261230_0006` (`commitment_extraction_runs` + extended `commitments`), bounded `ThreadPoolExecutor` extraction jobs with concurrency/stale recovery, atomic persistence, human editing/review preserving immutable `ai_extraction_snapshot` + `Review`/`AuditEvent` trails, Next.js project overview/extraction/review/source-inspection UI + `/commitments` hub, mocked unit/API/UI tests, and live `qwen3:4b` + PostgreSQL + HTTP end-to-end verification.
 
 ## Phase 5 — Promise Drift Detection
 - Add deterministic number, date, unit, and normalized-text comparison.
