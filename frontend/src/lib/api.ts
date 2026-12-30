@@ -26,6 +26,16 @@ import type {
   LLMHealthResponse,
   ProjectCommitmentSummary,
 } from "@/types/commitment";
+import type {
+  EvidenceAssessment,
+  EvidenceAssessmentCreatePayload,
+  EvidenceDetail,
+  EvidenceExtractionRun,
+  EvidenceFilterParams,
+  EvidenceItem,
+  EvidenceReviewPayload,
+  EvidenceUpdatePayload,
+} from "@/types/evidence";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000";
 
@@ -311,6 +321,120 @@ export function reviewCommitment(
 ): Promise<CommitmentDetail> {
   return apiRequest<CommitmentDetail>(
     `/api/v1/commitments/${commitmentId}/review`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function startEvidenceExtraction(
+  documentId: string,
+  reextract = false,
+): Promise<EvidenceExtractionRun> {
+  return apiRequest<EvidenceExtractionRun>(
+    `/api/v1/documents/${documentId}/evidence/extract${reextract ? "?reextract=true" : ""}`,
+    { method: "POST" },
+  );
+}
+
+export function fetchEvidenceExtractionRuns(
+  documentId: string,
+): Promise<EvidenceExtractionRun[]> {
+  return fetchJson<EvidenceExtractionRun[]>(
+    `/api/v1/documents/${documentId}/evidence-extraction-runs`,
+  );
+}
+
+export function fetchEvidenceExtractionRun(
+  documentId: string,
+  runId: string,
+): Promise<EvidenceExtractionRun> {
+  return fetchJson<EvidenceExtractionRun>(
+    `/api/v1/documents/${documentId}/evidence-extraction-runs/${runId}`,
+  );
+}
+
+export function fetchDocumentEvidence(
+  documentId: string,
+): Promise<EvidenceItem[]> {
+  return fetchJson<EvidenceItem[]>(
+    `/api/v1/documents/${documentId}/evidence`,
+  );
+}
+
+export function fetchProjectEvidence(
+  projectId: string,
+  filters: EvidenceFilterParams = {},
+): Promise<EvidenceItem[]> {
+  const params = new URLSearchParams();
+  if (filters.search) params.set("search", filters.search);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.review_status) params.set("review_status", filters.review_status);
+  if (filters.evidence_tier) params.set("evidence_tier", filters.evidence_tier);
+  if (filters.reporting_period_start) {
+    params.set("reporting_period_start", filters.reporting_period_start);
+  }
+  if (filters.reporting_period_end) {
+    params.set("reporting_period_end", filters.reporting_period_end);
+  }
+  if (filters.document_id) params.set("document_id", filters.document_id);
+  if (filters.include_superseded) params.set("include_superseded", "true");
+  const query = params.toString();
+  return fetchJson<EvidenceItem[]>(
+    `/api/v1/projects/${projectId}/evidence${query ? `?${query}` : ""}`,
+  );
+}
+
+export function fetchEvidenceDetail(
+  evidenceId: string,
+): Promise<EvidenceDetail> {
+  return fetchJson<EvidenceDetail>(`/api/v1/evidence/${evidenceId}`);
+}
+
+export function updateEvidence(
+  evidenceId: string,
+  data: EvidenceUpdatePayload,
+): Promise<EvidenceDetail> {
+  return apiRequest<EvidenceDetail>(`/api/v1/evidence/${evidenceId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function createEvidenceAssessment(
+  evidenceId: string,
+  data: EvidenceAssessmentCreatePayload,
+): Promise<EvidenceAssessment> {
+  return apiRequest<EvidenceAssessment>(
+    `/api/v1/evidence/${evidenceId}/assessments`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function reviewEvidence(
+  evidenceId: string,
+  data: EvidenceReviewPayload,
+): Promise<EvidenceDetail> {
+  return apiRequest<EvidenceDetail>(`/api/v1/evidence/${evidenceId}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function reviewEvidenceAssessment(
+  assessmentId: string,
+  data: EvidenceReviewPayload,
+): Promise<EvidenceAssessment> {
+  return apiRequest<EvidenceAssessment>(
+    `/api/v1/assessments/${assessmentId}/review`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

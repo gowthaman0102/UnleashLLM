@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.audit_event import AuditEvent
 from app.models.commitment import Commitment, CommitmentExtractionRun
 from app.models.document import Document, DocumentExtractionRun
-from app.models.evidence import Evidence, EvidenceAssessment
+from app.models.evidence import Evidence, EvidenceAssessment, EvidenceExtractionRun
 from app.models.project import Project
 from app.models.review import Review
 from app.schemas.document import DocumentMetadataUpdate, DocumentRole
@@ -149,7 +149,17 @@ def get_document_lock_reasons(db: Session, document_ids: list[UUID]) -> dict[UUI
         .scalars()
         .all()
     )
-    for doc_id in processing_text | processing_ai:
+    processing_ev = set(
+        db.execute(
+            select(EvidenceExtractionRun.document_id).where(
+                EvidenceExtractionRun.document_id.in_(document_ids),
+                EvidenceExtractionRun.status == "processing",
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for doc_id in processing_text | processing_ai | processing_ev:
         reasons[doc_id] = "Document has an extraction job currently in progress."
 
     # Verified/reviewed commitments or commitment reviews referencing document

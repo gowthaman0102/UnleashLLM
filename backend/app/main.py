@@ -15,6 +15,10 @@ from app.services.commitment_job_manager import (
     recover_orphaned_commitment_runs,
     shutdown_commitment_jobs,
 )
+from app.services.evidence_job_manager import (
+    recover_orphaned_evidence_runs,
+    shutdown_evidence_jobs,
+)
 from app.services.worker_registry import shutdown_all, startup_cleanup
 
 
@@ -24,8 +28,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     startup_cleanup()
     recover_orphaned_commitment_runs()
+    recover_orphaned_evidence_runs()
     yield
     shutdown_commitment_jobs(wait=True)
+    shutdown_evidence_jobs(wait=True)
     shutdown_all()
 
 
