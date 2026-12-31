@@ -32,7 +32,7 @@ function ProjectAccountabilityContent() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Badge tone="teal">Phase 5 · Accountability & drift</Badge>
+            <Badge tone="teal">Accountability & drift review</Badge>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#12372a]">
               {project ? project.name : "Project accountability"}
             </h1>

@@ -1,8 +1,8 @@
 # TerraTrace AI — Deployment & Operations Guide
 
-This guide documents reproducible local, staging, and production deployment of **TerraTrace AI** using Docker Compose, Nginx, PostgreSQL 18, Redis 8, Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+This guide documents reproducible local, staging, and production deployment of **TerraTrace AI `v1.0.0`** using Docker Compose, Nginx, PostgreSQL 18, Redis 8, Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
 
-> **Important:** TerraTrace AI is an evidence-assessment and environmental accountability platform requiring source traceability and human review. Production deployment requires valid TLS certificates, strong generated secrets, SMTP credentials, and operational monitoring/backups outside this repository.
+> **Important:** TerraTrace AI is an evidence-assessment and environmental accountability platform requiring source traceability and human review. Production deployment requires valid TLS certificates, strong generated secrets, SMTP credentials, and operational monitoring/backups outside this repository. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the complete `v1.0.0` verification status and limitations.
 
 ---
 

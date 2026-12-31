@@ -1,5 +1,7 @@
 # TerraTrace AI
 
+**Tracing Promises. Verifying Impact.**
+
 TerraTrace AI is an evidence-assessment and environmental accountability platform for connecting environmental commitments, later reports, supporting evidence, and human review.
 
 The project is being developed for the Unleash LLM Innovation Challenge — Edition 3, Theme T02: Climate & Environment.
@@ -8,19 +10,20 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 9 — Integration and Deployment — is complete alongside Phases 1–8 (`projects`, `documents`, AI `commitments`, `evidence`, `accountability`, `analytics`, `geospatial`, bilingual `reports`, RBAC `auth`/`admin`, Docker Compose stack, Nginx reverse proxy with HTTPS overlay, Redis distributed rate limiting, SMTP password-reset delivery, operational health/readiness endpoints, and PostgreSQL backup/restore tooling).
+**Release `v1.0.0` (Phases 0–10 complete)** — TerraTrace AI is fully implemented and verified across `projects`, `documents`, AI `commitments`, `evidence`, `accountability`, `analytics`, `geospatial`, bilingual English/Tamil `reports`, RBAC `auth`/`admin`, Docker Compose deployment, Nginx reverse proxy with HTTPS overlay, Redis distributed rate limiting, SMTP password-reset delivery, operational health/readiness endpoints, PostgreSQL backup/restore tooling, and WCAG 2.2 AA accessibility refinements.
 
-See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for full container deployment, TLS, Ollama model, SMTP, backup/restore, and troubleshooting instructions.
+See [documentation/RELEASE_NOTES.md](documentation/RELEASE_NOTES.md) for the complete v1.0.0 capability matrix, verification summary, and limitations, and [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for container deployment, TLS, Ollama model, SMTP, backup/restore, and troubleshooting instructions.
 
-## Planned architecture
+## Implemented architecture
 
-- Frontend: Next.js, TypeScript, Tailwind CSS, Recharts, MapLibre
-- Backend: Python, FastAPI, Pydantic, SQLAlchemy, Alembic, Psycopg
-- Database: PostgreSQL, with pgvector introduced when semantic retrieval is implemented
-- Document processing: PyMuPDF, DOCX extraction, optional OCR service boundary
-- AI: Qwen3 through Ollama with a replaceable provider abstraction
-- Authentication: prototype-appropriate authentication and role-based access
-- Deployment: Docker, Docker Compose, GitHub Actions
+- Frontend: Next.js `16.5.3` (App Router, `output: "standalone"`), TypeScript, Tailwind CSS `4.3.3`, custom SVG analytics charts, MapLibre GL (`maplibre-gl` with SVG coordinate fallback)
+- Backend: Python `3.12`, FastAPI `0.128.0`, Pydantic, SQLAlchemy `2.0`, Alembic `1.17`, Psycopg `3`
+- Database: PostgreSQL `18` (`20261230_0012 (head)`)
+- Distributed state / rate limiting: Redis `8.4.10` (`--requirepass`, AOF, atomic Lua sliding-window limiter)
+- Document processing: PyMuPDF (`fitz`), `python-docx` extraction with supervised timeout containment; OCR service boundary remains unimplemented
+- AI: Qwen3 (`qwen3:4b` default) through local/private Ollama with a replaceable provider abstraction and deterministic fallbacks
+- Authentication & Security: Argon2id hashing, JWT HTTP-only SameSite cookies + double-submit CSRF, rotating refresh tokens with reuse revocation, 4-role RBAC (`37` permissions), project-level isolation, security headers
+- Deployment: Docker Compose (base, `prod` HTTPS/TLS overlay, optional `gpu` overlay), Nginx (`nginx:alpine-slim`) single public entry point, non-root UID `10001` application containers
 
 ## Repository structure
 
@@ -103,9 +106,7 @@ The landing page is `/`, and the dashboard shell is `/dashboard`.
 
 ### Phase 3 Stage 1 project management
 
-The current local prototype supports project create/list/detail/update/delete through FastAPI and PostgreSQL. Project list supports basic search and status filtering.
-
-Authentication is not implemented in this phase. The current system is a single-user local prototype and is not safe for public deployment.
+Supports project create/list/detail/update/delete through FastAPI and PostgreSQL with search and status filtering. *(Historical note: Phase 3 initially ran without auth; Phase 8 added full JWT, CSRF, RBAC, and project-level isolation across all project endpoints.)*
 
 ### Phase 3 Stage 2 document uploads
 
@@ -199,11 +200,10 @@ LLM_ENABLE_THINKING=false
 - `PATCH /api/v1/commitments/{commitment_id}` — human field editing preserving `ai_extraction_snapshot`
 - `POST /api/v1/commitments/{commitment_id}/review` — human review decision (`approved`, `rejected`, `needs_correction`)
 
-#### Known limitations (Phase 4)
+#### Known limitations (Phase 4 historical baseline)
 
-- Scanned image-only PDF pages remain unextractable without OCR (later scope).
-- Authentication/RBAC, automated external legal enforcement, vector/RAG search, and satellite spatial pipelines belong to later phases and are intentionally out of scope.
-- Single-user local prototype; do not expose directly to untrusted public networks.
+- Scanned image-only PDF pages remain unextractable without OCR.
+- Automated external legal enforcement, vector/RAG search, and satellite spatial pipelines remain outside scope. *(Authentication/RBAC and container deployment were subsequently delivered in Phases 8 and 9.)*
 
 ### Phase 5 Evidence and Accountability
 
@@ -231,9 +231,9 @@ Phase 7 adds persistent, versioned, bilingual (English `en` and Tamil `ta`) stak
 - **Executive Summary & Lifecycle (`report_summary_service.py`, `report_job_manager.py`, `api/v1/reports.py`):** Deterministic English/Tamil executive summaries by default with optional local `qwen3:4b` narrative enrichment (`include_ai_summary=true`) that falls back safely when Ollama is unavailable. Endpoints: `POST /api/v1/reports`, `GET /api/v1/reports`, `GET /api/v1/reports/{id}`, `GET /api/v1/reports/{id}/status`, `POST /api/v1/reports/{id}/regenerate`, `DELETE /api/v1/reports/{id}`, `GET /api/v1/reports/{id}/download/{pdf|csv|json}`, and `/export/csv`, `/export/json`.
 - **Frontend Reports Console:** Next.js `/reports` workspace integrated into sidebar navigation, `/dashboard` quick links, and `/projects/[id]` (`Stakeholder reports`), supporting type/scope/period/language generation, live polling, history filtering, version regeneration, SHA-256 inspection, and artifact downloads.
 
-#### Known limitations (Phase 7)
+#### Known limitations (Phase 7 historical baseline)
 
-- Authentication/RBAC and multi-user authorization controls remain unimplemented (planned for Phase 8; single-user local prototype).
+- *(Superseded note: Authentication/RBAC and multi-user project authorization were delivered in Phase 8.)*
 - Satellite imagery and remote-sensing verification (Sentinel-2 / NDVI / land-cover change detection) remain unavailable and are explicitly reported as `"unavailable"` in API responses, UI maps, and generated reports.
 - OCR for scanned image-only PDFs and vector/RAG retrieval remain unimplemented.
 - High-fidelity HarfBuzz Tamil PDF text extractability (`ToUnicode` search/copy-paste) uses local headless Chrome/Edge when available; environments without Chrome/Edge use the PyMuPDF `Story` fallback (`pymupdf_story`), which renders Tamil glyph shapes visually cleanly via `Nirmala.ttc`/`NotoSansTamil` but produces limited `ToUnicode` ligature copy-paste mappings.
@@ -310,6 +310,14 @@ Full production HTTPS, GPU, SMTP, backup/restore, update, and troubleshooting do
 - Backend container uses `fonts-lohit-taml` + `pymupdf_story` for portable Tamil/English PDF rendering without bundling headless Chromium; full HarfBuzz `ToUnicode` Tamil search/copy-paste requires Chromium (`REPORT_PDF_BROWSER_PATH`).
 - Host-local single-container deployment supports multi-worker Uvicorn with Redis rate limiting and PostgreSQL stale-run grace windows; multi-host horizontal scaling would benefit from an external durable job queue for AI extraction and PDF rendering.
 - OCR for image-only PDFs, vector/RAG semantic search, and satellite/NDVI remote-sensing (`"unavailable"`) remain outside Phase 9 scope.
+
+### Phase 10: Final Refinement and Release (`v1.0.0`)
+
+Phase 10 completes UI/UX refinement, WCAG 2.2 AA accessibility hardening, release-candidate bug fixes, full automated testing, User Journeys A–D live Docker E2E verification, and release documentation:
+
+- **Bug Fixes & Consistency:** Fixed `missing_periodic_report` analytics parity in `analytics_service.py` (previously misspelled `"missed_periodic_report"`), updated stale single-user/Phase 8 disclaimers in English and Tamil report bundles (`report_translations.py`), aligned tagline to **`Tracing Promises. Verifying Impact.`** across landing/metadata/PDFs, bumped release version to `1.0.0`, and added explicit null-byte/dot-segment guards in `report_storage_service.py`.
+- **UI/UX & WCAG 2.2 AA Accessibility:** Added global `:focus-visible` outlines, skip-to-main-content link, `aria-current="page"`, mobile drawer `aria-expanded`/`aria-controls`/Escape/backdrop, darkened low-contrast disabled button & amber/gray chart/map colors (`#596e67`, `#b45309`, `#517166`), keyboard-focusable SVG map markers + explicit marker status legend, missing form `aria-label`s, coordinate pair validation + Cancel links, and accessible inline confirmation dialogs replacing `window.confirm` on project deletion and protecting report/document/site deletions.
+- **Verification & Release Docs:** See [documentation/RELEASE_NOTES.md](documentation/RELEASE_NOTES.md) and [documentation/TESTING_REPORT.md](documentation/TESTING_REPORT.md) for complete `v1.0.0` verification results (`88 passed, 2 skipped` backend pytest; `67 passed` frontend Vitest; `10/10` Docker + User Journeys A–D E2E with real `qwen3:4b`).
 
 ## Safety and data labeling
 

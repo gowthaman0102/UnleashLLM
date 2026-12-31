@@ -27,13 +27,13 @@ const INDICATOR_META: {
   {
     key: "no_evidence_submitted",
     label: "No evidence submitted",
-    color: "#6b847b",
+    color: "#517166",
     textColor: "#517166",
   },
   {
     key: "potential_discrepancy_identified",
     label: "Potential discrepancy (needs review)",
-    color: "#d97706",
+    color: "#b45309",
     textColor: "#9a5005",
   },
   {
@@ -166,7 +166,7 @@ export function CategoryBreakdownChart({
               {potentialPct > 0 && (
                 <div
                   style={{ width: `${potentialPct}%` }}
-                  className="bg-[#d97706]"
+                  className="bg-[#b45309]"
                   title={`Potential discrepancies: ${row.potential_discrepancies_count}`}
                 />
               )}
@@ -236,7 +236,7 @@ export function ReportingTrendsChart({
           Evidence
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#d97706]" />
+          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-[#b45309]" />
           Findings flagged
         </span>
         <span className="flex items-center gap-1.5">
@@ -277,7 +277,7 @@ export function ReportingTrendsChart({
             const bars = [
               { val: pt.documents_uploaded, color: "#12372a", label: "Docs" },
               { val: pt.evidence_reported, color: "#0f766e", label: "Evidence" },
-              { val: pt.findings_flagged, color: "#d97706", label: "Findings" },
+              { val: pt.findings_flagged, color: "#b45309", label: "Findings" },
               {
                 val: pt.human_reviews_completed,
                 color: "#2b6cb0",

@@ -63,6 +63,8 @@ export default function ProjectsPage() {
 
         <div className="mt-8 grid gap-3 sm:grid-cols-[1fr_220px]">
           <input
+            type="search"
+            aria-label="Search projects"
             value={search}
             onChange={(event) => {
               setLoading(true);
@@ -72,6 +74,7 @@ export default function ProjectsPage() {
             className="min-h-11 rounded-lg border border-[#b8cbc5] bg-white px-4 text-sm"
           />
           <select
+            aria-label="Filter projects by status"
             value={status}
             onChange={(event) => {
               setLoading(true);

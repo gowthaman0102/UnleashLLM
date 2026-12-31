@@ -79,7 +79,13 @@ def resolve_download_artifact(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unsupported report export format.",
         )
-    if not stored_filename or "/" in stored_filename or "\\" in stored_filename:
+    if (
+        not stored_filename
+        or "/" in stored_filename
+        or "\\" in stored_filename
+        or "\x00" in stored_filename
+        or stored_filename in {".", ".."}
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Report {export_format.upper()} artifact is unavailable.",

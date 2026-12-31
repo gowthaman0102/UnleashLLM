@@ -272,3 +272,70 @@ def test_analytics_overview_filters_and_phase5_parity(tmp_path, monkeypatch) -> 
                 auth_user.cleanup(cleanup_db)
             for pid in project_ids:
                 delete_project(cleanup_db, pid)
+
+
+def test_analytics_missed_reporting_periods_parity() -> None:
+    """Regression test: analytics counts missing_periodic_report using missing_period_count."""
+    project_id: UUID | None = None
+    auth_user = None
+    try:
+        with SessionLocal() as db:
+            proj = create_project(
+                db,
+                ProjectCreate(
+                    name=f"Phase10 Periodic Gap {uuid4().hex[:6]}",
+                    project_type="Forestry",
+                    proponent="TN Forest Wing",
+                    location="Nilgiris",
+                    state="Tamil Nadu",
+                    district="Nilgiris",
+                ),
+            )
+            project_id = proj.id
+            comm = Commitment(
+                project_id=proj.id,
+                statement="Submit quarterly survival monitoring reports.",
+                category="afforestation_and_greenbelt",
+                review_status="approved",
+                reviewed_at=datetime(2026, 1, 10, tzinfo=UTC),
+                is_active=True,
+            )
+            db.add(comm)
+            db.flush()
+            finding = Finding(
+                project_id=proj.id,
+                commitment_id=comm.id,
+                finding_type="missing_periodic_report",
+                classification="missing_evidence",
+                discrepancy_status="potential_discrepancy",
+                original_statement="Submit quarterly survival monitoring reports.",
+                later_statement="Missing quarterly report(s) for Q1, Q2, Q3.",
+                difference="3 expected quarterly reporting periods have no matched evidence.",
+                explanation="Missing periodic filings do not prove non-execution.",
+                deterministic_metrics={"missing_period_count": 3},
+                reported_date=date(2026, 10, 1),
+                review_status="pending_review",
+                is_active=True,
+            )
+            db.add(finding)
+            db.commit()
+
+            auth_user = create_test_auth_user(
+                db, role="administrator", project_ids=[proj.id]
+            )
+            with TestClient(app, headers=auth_user.headers) as client:
+                p5 = client.get(f"/api/v1/projects/{proj.id}/accountability")
+                p6 = client.get(f"/api/v1/analytics/projects/{proj.id}")
+                assert p5.status_code == 200
+                assert p6.status_code == 200
+                assert p5.json()["missed_reporting_periods_total"] == 3
+                assert p6.json()["summary"]["missed_reporting_periods_total"] == 3
+                assert (
+                    p6.json()["indicator_breakdown"] == p5.json()["indicator_breakdown"]
+                )
+    finally:
+        with SessionLocal() as cleanup_db:
+            if auth_user is not None:
+                auth_user.cleanup(cleanup_db)
+            if project_id is not None:
+                delete_project(cleanup_db, project_id)

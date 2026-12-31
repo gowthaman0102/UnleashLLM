@@ -7,7 +7,7 @@ describe("landing page", () => {
   it("renders TerraTrace value proposition and dashboard link", () => {
     render(<Home />);
     expect(
-      screen.getByRole("heading", { name: /Tracking Promises/i }),
+      screen.getByRole("heading", { name: /Tracing Promises/i }),
     ).toBeVisible();
     expect(
       screen.getAllByRole("link", { name: "Open dashboard" }).length,

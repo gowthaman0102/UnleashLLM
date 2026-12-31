@@ -50,7 +50,7 @@ export default function AccountabilityHubPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Badge tone="teal">Phase 5 · Evidence & accountability</Badge>
+            <Badge tone="teal">Accountability monitoring</Badge>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#12372a]">
               Environmental accountability hub
             </h1>

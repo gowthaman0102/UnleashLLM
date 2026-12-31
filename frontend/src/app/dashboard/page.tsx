@@ -10,13 +10,14 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Badge tone="teal">Phase 2 foundation</Badge>
+            <Badge tone="teal">Environmental accountability platform</Badge>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#12372a]">
               Accountability overview
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[#517166]">
-              This dashboard shell is connected to the backend health endpoints.
-              Project metrics will appear after project management is implemented.
+              Monitor system health, portfolio-wide commitments, evidence
+              verification status, and geospatial readiness across authorized
+              projects.
             </p>
           </div>
         </div>

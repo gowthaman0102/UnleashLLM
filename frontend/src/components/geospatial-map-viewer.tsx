@@ -18,10 +18,34 @@ import type {
 const INDICATOR_COLORS: Record<string, string> = {
   evidence_verified: "#0f766e",
   evidence_submitted_unreviewed: "#2b6cb0",
-  no_evidence_submitted: "#6b847b",
-  potential_discrepancy_identified: "#d97706",
+  no_evidence_submitted: "#517166",
+  potential_discrepancy_identified: "#b45309",
   discrepancy_confirmed: "#b4432a",
 };
+
+const INDICATOR_LEGEND: { key: string; label: string; color: string }[] = [
+  { key: "evidence_verified", label: "Evidence verified", color: "#0f766e" },
+  {
+    key: "evidence_submitted_unreviewed",
+    label: "Submitted, awaiting review",
+    color: "#2b6cb0",
+  },
+  {
+    key: "no_evidence_submitted",
+    label: "No evidence submitted",
+    color: "#517166",
+  },
+  {
+    key: "potential_discrepancy_identified",
+    label: "Potential discrepancy",
+    color: "#b45309",
+  },
+  {
+    key: "discrepancy_confirmed",
+    label: "Confirmed discrepancy",
+    color: "#b4432a",
+  },
+];
 
 function canUseWebGL(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
@@ -161,10 +185,10 @@ export function GeospatialMapViewer({
                 "evidence_submitted_unreviewed",
                 "#2b6cb0",
                 "potential_discrepancy_identified",
-                "#d97706",
+                "#b45309",
                 "discrepancy_confirmed",
                 "#b4432a",
-                "#6b847b",
+                "#517166",
               ],
               "circle-stroke-width": 2,
               "circle-stroke-color": "#ffffff",
@@ -360,7 +384,7 @@ export function GeospatialMapViewer({
                     const ind = String(
                       feature.properties.indicator_status ?? "",
                     );
-                    const color = INDICATOR_COLORS[ind] ?? "#6b847b";
+                    const color = INDICATOR_COLORS[ind] ?? "#517166";
                     const isSelected = selectedFeature?.id === feature.id;
                     const radius =
                       kind === "project_anchor"
@@ -368,6 +392,7 @@ export function GeospatialMapViewer({
                         : kind === "geospatial_site"
                           ? 7
                           : 5;
+                    const featureLabel = `${String(feature.properties.name ?? feature.id)} (${feature.geometry.coordinates[1].toFixed(4)}, ${feature.geometry.coordinates[0].toFixed(4)})`;
                     return (
                       <g key={feature.id}>
                         {kind === "geospatial_site" &&
@@ -378,7 +403,7 @@ export function GeospatialMapViewer({
                               cy={cy}
                               r={15}
                               fill="none"
-                              stroke="#d97706"
+                              stroke="#b45309"
                               strokeDasharray="3 2"
                               strokeWidth={1.5}
                             />
@@ -390,12 +415,20 @@ export function GeospatialMapViewer({
                           fill={color}
                           stroke={isSelected ? "#12372a" : "#ffffff"}
                           strokeWidth={isSelected ? 3 : 2}
-                          className="cursor-pointer"
+                          tabIndex={0}
+                          role="button"
+                          aria-label={featureLabel}
+                          aria-pressed={isSelected}
+                          className="cursor-pointer focus:outline-none"
                           onClick={() => setSelectedId(feature.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedId(feature.id);
+                            }
+                          }}
                         >
-                          <title>
-                            {`${String(feature.properties.name ?? feature.id)} (${feature.geometry.coordinates[1].toFixed(4)}, ${feature.geometry.coordinates[0].toFixed(4)})`}
-                          </title>
+                          <title>{featureLabel}</title>
                         </circle>
                       </g>
                     );
@@ -410,14 +443,31 @@ export function GeospatialMapViewer({
             </div>
           )}
 
+          <ul
+            aria-label="Map marker status legend"
+            className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-[#517166]"
+          >
+            {INDICATOR_LEGEND.map((item) => (
+              <li key={item.key} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+                {item.label}
+              </li>
+            ))}
+          </ul>
+
           {features.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {features.slice(0, 10).map((f) => {
+            <div className="mt-3 flex max-h-28 flex-wrap gap-2 overflow-y-auto">
+              {features.map((f) => {
                 const active = selectedFeature?.id === f.id;
                 return (
                   <button
                     key={f.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setSelectedId(f.id)}
                     className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                       active

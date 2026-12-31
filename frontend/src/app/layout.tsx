@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TerraTrace AI — Tracking Promises. Verifying Impact.",
+  title: "TerraTrace AI — Tracing Promises. Verifying Impact.",
   description:
     "Evidence-assessment and environmental accountability platform.",
 };

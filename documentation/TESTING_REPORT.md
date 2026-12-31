@@ -332,6 +332,33 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
   - Cosmetic print key in `tests/verify_docker_deployment.py` updated from `pdf_renderer` to `pdf_renderer_engine` after `task-498` (no runtime code changed).
 - **Verified vs. infrastructure-dependent:** All container/proxy/TLS/Redis/backup/SMTP-test-sink checks executed live; CA-signed TLS certificates, public DNS, real production SMTP relays, off-host backup retention jobs, centralized log aggregation, and NVIDIA GPU runtime remain target-environment prerequisites.
 
+## Phase 10 validation and results (Final Refinement & `v1.0.0` Release)
+
+- **Backend checks & regression suite (`backend/`):**
+  - Ruff lint (`ruff check app tests`): passed (`All checks passed!`).
+  - Ruff format check (`ruff format --check app tests`): passed (`131 files already formatted`).
+  - Python compile (`python -m compileall -q app tests`): passed (`exit 0`).
+  - Alembic host revision (`alembic current`): `20261230_0012 (head)`.
+  - Full pytest suite (`pytest -v`, opt-in host live Ollama tests skipped without `RUN_LIVE_OLLAMA_TESTS=1`): **`88 passed, 2 skipped, 1 warning in 53.81s`** (+7 new Phase 10 regression tests: `test_analytics_missed_reporting_periods_parity` + 6 tests in `test_phase10_release.py` covering `1.0.0` default version, updated EN/TA RBAC disclaimers, and `resolve_download_artifact` null-byte/dot-segment rejection).
+- **Frontend checks & standalone build (`frontend/`):**
+  - TypeScript (`npx tsc --noEmit`): passed (`0` errors).
+  - ESLint (`npm run lint`): passed (`0` errors, `0` warnings).
+  - Vitest (`npm test`): **`67 passed` across `19` test files** (+4 new tests in `phase10-accessibility.test.tsx`: `DashboardShell` skip link/main landmark/`aria-expanded`/Escape, `GeospatialMapViewer` legend & keyboard SVG marker selection, `ReportsWorkspace` inline delete confirm/cancel, `ProjectDetailPage` inline `alertdialog` replacing `window.confirm`).
+  - Standalone production build (`NEXT_PUBLIC_API_BASE_URL="" npm run build`, Next.js `16.5.3` Turbopack): passed (`24/24` routes including `/healthz`).
+  - Dependency audit (`npm audit --omit=dev`): **`found 0 vulnerabilities`** (note: full dev audit flags 5 advisories in Vitest 3.x dev-only test runner packages; not included in production runtime image). `pip-audit` was not installed in this environment.
+- **Full 10-stage Phase 10 Docker Compose & User Journeys A–D E2E (`tests/verify_phase10_e2e.py`, isolated project, exit `0`):**
+  1. Validated `docker-compose.yml`, `docker-compose.prod.yml`, and `docker-compose.gpu.yml`; built `v1.0.0` `terratrace-backend:local` & `terratrace-frontend:local`.
+  2. Started PostgreSQL `18.7`, Redis `8.4.10` (`--requirepass`, AOF), ran one-shot `migrate` (`0001 -> 20261230_0012`), started Ollama `0.40.26` with `qwen3:4b` (CPU).
+  3. Started 2-worker backend, standalone frontend, and Nginx reverse proxy; all reached `healthy`.
+  4. Verified `/api/v1/health` `application.version == "1.0.0"`, `/api/v1/health/ready` `ready` (`model_available: true`), non-root UIDs, zero published internal ports, landing page **`Tracing Promises.`** (`Tracking Promises.` absent), and HTTP `200` on all remaining `14` Next.js routes with zero leaked `localhost:8000` / `backend:8000`.
+  5. **User Journey D (Admin bootstrap & setup):** CLI `create-admin`, stakeholder self-registration, login + CSRF, role promotions (`project_owner`, `reviewer`).
+  6. **User Journey A (Project Owner):** project creation with coordinates, reviewer & stakeholder assignment, EC document upload & extraction, live CPU `qwen3:4b` commitment extraction (`count=1`), owner self-review denied (`403`), stakeholder pending isolation confirmed, monitoring report upload & extraction, live CPU `qwen3:4b` evidence extraction (`count=1`).
+  7. **User Journey B (Reviewer) & Bilingual Reports:** approved commitment & evidence, verified `reviews` audit history, separation-of-duties denials (`403` on project create/delete & `/api/v1/admin/users`), accountability analysis + finding review, analytics indicator parity & geospatial satellite `unavailable`, and **EN PDF (`52,896` B) / CSV (`4,400` B) + TA PDF (`64,720` B) / CSV (`5,271` B) + JSON** downloads (`RBAC` present, stale single-user/Phase 8 disclaimers absent, **`Tracing Promises. Verifying Impact.`** confirmed inside rendered EN PDF via `fitz`).
+  8. **User Journey C (Stakeholder):** assigned project read, approved-only commitments & evidence & completed EN PDF download (`200`), unauthorized operations denied (`403`: create/delete project, upload doc, review, `/api/v1/admin/users`), outsider denied (`403`: project & TA PDF).
+  9. **User Journey D (Admin lifecycle):** deactivated stakeholder (login blocked), reactivated, re-logged in, inspected active sessions, revoked session (immediate `401` on `/api/v1/auth/me`), verified `30` immutable audit events across `10` event types (`auth.account_activated`, `auth.account_deactivated`, `auth.cli_admin_created`, `auth.login_failed`, `auth.login_success`, `auth.project_member_updated`, `auth.register`, `auth.roles_updated`, `auth.session_revoked`, `auth.unauthorized_access`).
+  10. Verified `scripts/ops.py` backup + `.sha256` + isolated restore (`1|2|2`), production HTTPS overlay (`301`, TLS `/api/v1/health/ready` `200`, single HSTS header, `/docs` `404`, `Secure` cookies), weak-secret refusal, and clean teardown (zero leftover `terratrace` containers/volumes/networks; host DB & `storage/uploads` intact).
+- **Honest testing gap:** Playwright is **not installed** in this environment; interactive browser UI flows were tested via Vitest + React Testing Library and live API/SSR checks rather than automated Playwright browser sessions.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

@@ -99,9 +99,9 @@ def _classify_commitment_indicator(
         1 for f in active_findings if f.discrepancy_status == "potential_discrepancy"
     )
     missed_periods = sum(
-        1
+        int((f.deterministic_metrics or {}).get("missing_period_count", 1))
         for f in active_findings
-        if f.finding_type == "missed_periodic_report"
+        if f.finding_type == "missing_periodic_report"
         and f.discrepancy_status in ("potential_discrepancy", "confirmed_discrepancy")
     )
 

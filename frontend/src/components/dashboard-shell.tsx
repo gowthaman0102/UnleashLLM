@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { Logo } from "@/components/logo";
@@ -44,9 +44,35 @@ export function DashboardShell({
     await logout();
   }
 
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   return (
     <div className="min-h-screen bg-[#f7faf8] text-[#17342b]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-[#12372a] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+      {open && (
+        <button
+          type="button"
+          aria-label="Close navigation menu backdrop"
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
       <aside
+        id="dashboard-sidebar"
         className={`fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto border-r border-[#d8e3df] bg-[#12372a] p-5 text-white transition-transform lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between">
@@ -55,13 +81,14 @@ export function DashboardShell({
           </div>
           <button
             type="button"
+            aria-label="Close navigation menu"
             className="rounded-md border border-white/30 px-2 py-1 text-xs lg:hidden"
             onClick={() => setOpen(false)}
           >
             Close
           </button>
         </div>
-        <nav className="mt-10 flex flex-col gap-1.5 text-sm">
+        <nav aria-label="Workspace navigation" className="mt-10 flex flex-col gap-1.5 text-sm">
           {[
             { href: "/dashboard", label: "Overview" },
             { href: "/projects", label: "Projects" },
@@ -80,6 +107,7 @@ export function DashboardShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setOpen(false)}
                 className={`rounded-lg px-4 py-2.5 transition ${
                   active
@@ -94,6 +122,7 @@ export function DashboardShell({
           {canManageAdmin && (
             <Link
               href="/admin"
+              aria-current={pathname?.startsWith("/admin") ? "page" : undefined}
               onClick={() => setOpen(false)}
               className={`mt-2 rounded-lg border border-white/15 px-4 py-2.5 transition ${
                 pathname?.startsWith("/admin")
@@ -111,6 +140,9 @@ export function DashboardShell({
           <div className="flex items-center gap-3">
             <button
               type="button"
+              aria-label="Open navigation menu"
+              aria-expanded={open}
+              aria-controls="dashboard-sidebar"
               className="rounded-md border border-[#b8cbc5] px-3 py-2 text-sm text-[#12372a] lg:hidden"
               onClick={() => setOpen(true)}
             >
@@ -156,7 +188,7 @@ export function DashboardShell({
             </Link>
           </div>
         </header>
-        <main className="p-5 sm:p-8">
+        <main id="main-content" tabIndex={-1} className="p-5 outline-none sm:p-8">
           {isInsideProvider && loading ? (
             <Card className="mx-auto max-w-xl p-6 text-center">
               <p className="text-sm font-medium text-[#517166]">

@@ -37,7 +37,7 @@ export default function Home() {
           <div>
             <Badge tone="teal">Climate & environment accountability</Badge>
             <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-[#12372a] sm:text-6xl">
-              Tracking Promises.
+              Tracing Promises.
               <span className="block text-[#0f766e]">Verifying Impact.</span>
             </h1>
             <p className="mt-6 max-w-2xl text-lg leading-8 text-[#517166]">

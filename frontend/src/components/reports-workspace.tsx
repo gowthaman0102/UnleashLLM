@@ -113,6 +113,7 @@ export function ReportsWorkspace({
   const [includeAiSummary, setIncludeAiSummary] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // History filters
   const [filterProjectId, setFilterProjectId] =
@@ -267,6 +268,7 @@ export function ReportsWorkspace({
     try {
       await deleteReport(reportId);
       setReports((prev) => prev.filter((item) => item.id !== reportId));
+      setConfirmDeleteId(null);
       if (selectedDetail?.id === reportId) {
         setSelectedDetail(null);
       }
@@ -274,6 +276,7 @@ export function ReportsWorkspace({
       setError(
         cause instanceof Error ? cause.message : "Unable to delete report.",
       );
+      setConfirmDeleteId(null);
     }
   }
 
@@ -283,7 +286,7 @@ export function ReportsWorkspace({
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <Badge tone="teal">Phase 7 · Stakeholder reports</Badge>
+          <Badge tone="teal">Bilingual stakeholder reports</Badge>
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#12372a]">
             Accountability Reports & Exports
           </h1>
@@ -600,16 +603,39 @@ export function ReportsWorkspace({
                   >
                     Regenerate
                   </Button>
-                  {rep.status !== "processing" && (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-9 px-3 text-xs text-[#9a3f28]"
-                      onClick={() => handleDelete(rep.id)}
-                    >
-                      Delete
-                    </Button>
-                  )}
+                  {rep.status !== "processing" &&
+                    (confirmDeleteId === rep.id ? (
+                      <span
+                        role="group"
+                        aria-label={`Confirm deletion of ${rep.title}`}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(rep.id)}
+                          className="min-h-9 rounded-lg bg-[#9a3f28] px-3 text-xs font-semibold text-white hover:bg-[#7a3926]"
+                        >
+                          Confirm
+                        </button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          className="min-h-9 px-3 text-xs"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="min-h-9 px-3 text-xs text-[#9a3f28]"
+                        onClick={() => setConfirmDeleteId(rep.id)}
+                      >
+                        Delete
+                      </Button>
+                    ))}
                 </div>
               </div>
             ))}

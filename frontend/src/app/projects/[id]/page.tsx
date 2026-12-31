@@ -22,6 +22,8 @@ function ProjectDetailContent() {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [docsRefreshToken, setDocsRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -33,15 +35,28 @@ function ProjectDetailContent() {
       .finally(() => setLoading(false));
   }, [params.id]);
 
-  async function remove() {
-    if (!window.confirm("Delete this project? Related records may be deleted.")) {
-      return;
+  useEffect(() => {
+    if (!confirmDeleteOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setConfirmDeleteOpen(false);
+      }
     }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmDeleteOpen]);
+
+  async function confirmRemove() {
+    setDeleting(true);
+    setError(null);
     try {
       await deleteProject(params.id);
       router.push("/projects");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to delete project.");
+      setConfirmDeleteOpen(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -81,13 +96,51 @@ function ProjectDetailContent() {
                 </Link>
                 <button
                   type="button"
-                  onClick={remove}
-                  className="rounded-lg border border-[#d69a89] px-4 py-2 text-sm font-semibold text-[#9a3f28]"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="rounded-lg border border-[#d69a89] px-4 py-2 text-sm font-semibold text-[#9a3f28] hover:bg-[#fff4ef]"
                 >
                   Delete
                 </button>
               </div>
             </div>
+            {confirmDeleteOpen && (
+              <div
+                role="alertdialog"
+                aria-modal="false"
+                aria-labelledby="delete-project-title"
+                className="mt-4 rounded-xl border border-[#d69a89] bg-[#fff4ef] p-4"
+              >
+                <p
+                  id="delete-project-title"
+                  className="text-sm font-semibold text-[#7a3926]"
+                >
+                  Delete “{project.name}”?
+                </p>
+                <p className="mt-1 text-xs text-[#7a3926]">
+                  This permanently removes the project and its associated
+                  commitments, evidence, findings, geospatial sites, and report
+                  artifacts.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => void confirmRemove()}
+                    className="rounded-lg bg-[#9a3f28] px-4 py-2 text-xs font-semibold text-white hover:bg-[#7a3926] disabled:opacity-60"
+                  >
+                    {deleting ? "Deleting…" : "Confirm delete"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setConfirmDeleteOpen(false)}
+                    className="rounded-lg border border-[#b8cbc5] bg-white px-4 py-2 text-xs font-semibold text-[#12372a] hover:bg-[#edf4f1]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="mt-8 grid gap-5 md:grid-cols-2">
               <Card>
                 <h2 className="text-lg font-semibold text-[#12372a]">Project details</h2>

@@ -107,7 +107,7 @@ function AnalyticsContent() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <Badge tone="teal">Phase 6 · Advanced analytics</Badge>
+            <Badge tone="teal">Portfolio analytics</Badge>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#12372a]">
               Portfolio accountability analytics
             </h1>

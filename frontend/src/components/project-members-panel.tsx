@@ -151,6 +151,7 @@ export function ProjectMembersPanel({ projectId }: { projectId: string }) {
       >
         <input
           type="email"
+          aria-label="Registered user email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Registered user email (e.g. reviewer@org.in)"

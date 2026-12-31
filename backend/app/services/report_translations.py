@@ -97,7 +97,7 @@ TRANSLATIONS: dict[LanguageCode, dict[str, str]] = {
             "1. Non-Violation Guarantee: Potential discrepancies, missing evidence items, overdue deadlines, and outside-buffer spatial alerts are analytical indicators requiring human investigation. They never constitute automatic determinations of legal non-compliance or environmental violation. "
             "2. Epistemic Provenance: AI-extracted text candidates and AI summaries are explicitly distinguished from human-approved commitments, human-verified evidence, and human-confirmed discrepancy findings. Original commitment statements and source quotes are preserved verbatim in their source language without machine alteration. "
             "3. Spatial & Remote Sensing: Geospatial outputs rely solely on PostgreSQL coordinates. Satellite imagery / Sentinel-2 / NDVI remote-sensing pipelines remain unavailable in this release. "
-            "4. Access Scope: Single-user prototype deployment without multi-user authentication or RBAC controls (planned for Phase 8)."
+            "4. Access Scope: Multi-user access is governed by JWT HTTP-only cookie authentication, CSRF protection, role-based access control (RBAC), and project-level isolation. All findings remain subject to authorized human review."
         ),
         "empty_section": "No verified records match this section for the selected scope.",
     },
@@ -191,7 +191,7 @@ TRANSLATIONS: dict[LanguageCode, dict[str, str]] = {
             "1. சட்ட மீறல் அல்ல: சாத்தியமான முரண்பாடுகள், ஆதார இடைவெளிகள், காலாவதி குறிப்புகள் மற்றும் எல்லைக்கு வெளியிலான புவியியல் எச்சரிக்கைகள் ஆகியவை மனித ஆய்விற்கான குறியீடுகள் மட்டுமே; இவை தானியங்கி சட்ட மீறல் தீர்மானங்கள் அல்ல. "
             "2. ஆதாரப் பிரிவினை: AI பிரித்தெடுத்த தகவல்களும் சுருக்கங்களும், மனிதரால் ஒப்புதல் பெற்ற உறுதிமொழிகள் மற்றும் சரிபார்க்கப்பட்ட ஆதாரங்களிலிருந்து தெளிவாகப் பிரிக்கப்பட்டுள்ளன. மூல உறுதிமொழி வாசகங்கள் அர்த்தம் மாறாமல் மூல மொழியிலேயே பாதுகாக்கப்படுகின்றன. "
             "3. புவியியல் & செயற்கைக்கோள் நிலை: வரைபடத் தகவல்கள் PostgreSQL ஆயத்தொலைவுகளை மட்டுமே பயன்படுத்துகின்றன; செயற்கைக்கோள் / NDVI பகுப்பாய்வு இந்தப் பதிப்பில் இணைக்கப்படவில்லை. "
-            "4. அணுகல் வரம்பு: இது ஒற்றை-பயனர் முன்மாதிரி; பங்கு அடிப்படையிலான அங்கீகாரம் (RBAC) கட்டம் 8-இல் சேர்க்கப்படும்."
+            "4. அணுகல் வரம்பு: பல-பயனர் அணுகல் JWT பாதுகாப்பான குக்கீ அங்கீகாரம், CSRF பாதுகாப்பு, பங்கு அடிப்படையிலான அணுகல் கட்டுப்பாடு (RBAC) மற்றும் திட்ட நிலை தனிமைப்படுத்தல் மூலம் கட்டுப்படுத்தப்படுகிறது. அனைத்து கண்டறிதல்களும் அங்கீகரிக்கப்பட்ட மனித மதிப்பாய்விற்கு உட்பட்டவை."
         ),
         "empty_section": "தேர்ந்தெடுக்கப்பட்ட வரம்பிற்கு இந்தப் பிரிவில் பதிவுகள் இல்லை.",
     },

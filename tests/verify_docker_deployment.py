@@ -198,7 +198,7 @@ def verify_deployment(*, skip_ollama_inference: bool = False) -> None:
             [
                 "APP_ENV=development",
                 "APP_NAME=TerraTrace AI",
-                "APP_VERSION=0.1.0",
+                "APP_VERSION=1.0.0",
                 "API_V1_PREFIX=/api/v1",
                 "LOG_LEVEL=INFO",
                 f"HTTP_PORT={http_port}",

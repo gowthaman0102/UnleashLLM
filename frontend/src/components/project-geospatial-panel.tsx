@@ -49,6 +49,7 @@ export function ProjectGeospatialPanel({
   const [sourceReference, setSourceReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDeleteSiteId, setConfirmDeleteSiteId] = useState<string | null>(null);
 
   const loadSites = useCallback(() => {
     fetchProjectSites(projectId)
@@ -139,12 +140,14 @@ export function ProjectGeospatialPanel({
   async function handleDelete(siteId: string) {
     try {
       await deleteGeospatialSite(siteId);
+      setConfirmDeleteSiteId(null);
       loadSites();
       onChanged?.();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete site.",
       );
+      setConfirmDeleteSiteId(null);
     }
   }
 
@@ -152,7 +155,7 @@ export function ProjectGeospatialPanel({
     <Card className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Badge tone="teal">Phase 6 · Geospatial</Badge>
+          <Badge tone="teal">Geospatial monitoring</Badge>
           <h2 className="mt-3 text-xl font-semibold text-[#12372a]">
             Monitored locations and coordinate verification
           </h2>
@@ -373,14 +376,38 @@ export function ProjectGeospatialPanel({
                 >
                   Dispute
                 </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-9 px-3 text-xs text-[#9a3f28]"
-                  onClick={() => handleDelete(site.id)}
-                >
-                  Remove
-                </Button>
+                {confirmDeleteSiteId === site.id ? (
+                  <span
+                    role="group"
+                    aria-label={`Confirm removal of ${site.name}`}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(site.id)}
+                      className="min-h-9 rounded-lg bg-[#9a3f28] px-3 text-xs font-semibold text-white hover:bg-[#7a3926]"
+                    >
+                      Confirm
+                    </button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="min-h-9 px-3 text-xs"
+                      onClick={() => setConfirmDeleteSiteId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </span>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="min-h-9 px-3 text-xs text-[#9a3f28]"
+                    onClick={() => setConfirmDeleteSiteId(site.id)}
+                  >
+                    Remove
+                  </Button>
+                )}
               </div>
             </div>
           ))}

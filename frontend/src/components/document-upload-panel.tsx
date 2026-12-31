@@ -50,6 +50,7 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteDocId, setConfirmDeleteDocId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
@@ -175,6 +176,7 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
     setSuccess(null);
     try {
       await deleteProjectDocument(document.id);
+      setConfirmDeleteDocId(null);
       setSuccess(`Deleted ${document.filename}.`);
       if (selectedDocument === document.id) {
         setSelectedDocument(null);
@@ -185,6 +187,7 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
       setError(
         cause instanceof Error ? cause.message : "Unable to delete document.",
       );
+      setConfirmDeleteDocId(null);
     } finally {
       setDeletingId(null);
     }
@@ -420,16 +423,41 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
                   >
                     Download
                   </a>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={
-                      Boolean(document.is_locked) || deletingId === document.id
-                    }
-                    onClick={() => removeDocument(document)}
-                  >
-                    {deletingId === document.id ? "Deleting…" : "Delete"}
-                  </Button>
+                  {confirmDeleteDocId === document.id ? (
+                    <span
+                      role="group"
+                      aria-label={`Confirm deletion of ${document.filename}`}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <button
+                        type="button"
+                        disabled={deletingId === document.id}
+                        onClick={() => void removeDocument(document)}
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#9a3f28] px-3 text-xs font-semibold text-white hover:bg-[#7a3926] disabled:opacity-60"
+                      >
+                        {deletingId === document.id ? "Deleting…" : "Confirm delete"}
+                      </button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={deletingId === document.id}
+                        onClick={() => setConfirmDeleteDocId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </span>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={
+                        Boolean(document.is_locked) || deletingId === document.id
+                      }
+                      onClick={() => setConfirmDeleteDocId(document.id)}
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -438,7 +466,19 @@ export function DocumentUploadPanel({ projectId, onDocumentsChanged }: Props) {
       </div>
       {selectedDocument && (
         <div className="mt-6 border-t border-[#d8e3df] pt-5">
-          <h3 className="font-semibold text-[#12372a]">Extraction preview and history</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-[#12372a]">
+              Extraction preview and history
+            </h3>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-9 px-3 text-xs"
+              onClick={() => setSelectedDocument(null)}
+            >
+              Close preview
+            </Button>
+          </div>
           {runs.map((run) => (
             <div key={run.id} className="mt-4 rounded-lg border border-[#d8e3df] p-3">
               <p className="text-xs text-[#517166]">

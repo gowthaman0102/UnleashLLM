@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-31 08:50 IST
+Last updated: 2026-12-31 09:16 IST
 
 ## Current phase
 
-Phase 9 — Integration and Deployment — complete and verified against PostgreSQL 18 (`20261230_0012 (head)`), Redis 8.4.10, Ollama 0.40.26 (`qwen3:4b` inside Docker), Nginx reverse proxy (HTTP + TLS 1.2/1.3 overlay), FastAPI (`terratrace-backend:local`), and Next.js 16.5.3 standalone (`terratrace-frontend:local`).
+**TerraTrace AI `v1.0.0` (Phases 0–10 complete)** — Final Refinement and Release complete and verified against PostgreSQL 18.7 (`20261230_0012 (head)`), Redis 8.4.10, Ollama 0.40.26 (`qwen3:4b` inside Docker), Nginx reverse proxy (HTTP + TLS 1.2/1.3 overlay), FastAPI (`terratrace-backend:local` `1.0.0`), and Next.js 16.5.3 standalone (`terratrace-frontend:local` `1.0.0`).
 
 ## Repository state
 
@@ -153,6 +153,12 @@ Phase 9 — Integration and Deployment — complete and verified against Postgre
 - **Production configuration requirements / infrastructure-dependent:** CA-signed TLS certificates, public DNS, production SMTP relay credentials, firewall rules, automated off-host encrypted storage/DB backups, centralized log shipping/alerting, and optional NVIDIA GPU runtime (`docker-compose.gpu.yml`).
 - **Remaining limitations:** Container backend renders Tamil PDFs via `pymupdf_story` + `fonts-lohit-taml` rather than bundling headless Chromium (so full HarfBuzz `ToUnicode` Tamil copy-paste requires Chromium via `REPORT_PDF_BROWSER_PATH`); multi-host horizontal scaling would benefit from an external durable job queue; OCR for scanned PDFs, vector/RAG search, and satellite/NDVI remote-sensing (`"unavailable"`) remain outside Phase 9 scope; no automated Playwright/Chromium interactive browser login session test ran.
 
+## Phase 10 implementation (`v1.0.0`)
+
+- **Release Fixes & Security Polish:** Fixed `analytics_service.py:104` (`"missed_periodic_report"` → `"missing_periodic_report"` summing `missing_period_count` for Phase 5 parity), updated English and Tamil `report_translations.py` `limitation_body` disclaimers to reflect Phase 8 RBAC/CSRF/project isolation, aligned tagline **`Tracing Promises. Verifying Impact.`** across `layout.tsx`, `page.tsx`, `page.test.tsx`, and PDFs, bumped `1.0.0` across backend config, env templates, Compose, and `frontend/package.json`/`package-lock.json`, and added explicit null-byte/dot-segment guards in `report_storage_service.py`.
+- **UI/UX & WCAG 2.2 AA Accessibility:** Replaced stale `"Phase 2 foundation"` dashboard copy and internal `"Phase X · ..."` badges across workspaces with production environmental accountability labels; added global `:focus-visible` ring, skip-to-main-content link, `aria-current="page"`, mobile drawer `aria-expanded`/`aria-controls`/Escape/backdrop, darkened disabled primary button (`#596e67`) and amber/slate chart/map colors (`#b45309`, `#517166`), keyboard-focusable SVG map markers + explicit status legend, missing form `aria-label`s, coordinate pair validation + Cancel links, and inline confirmation dialogs replacing `window.confirm` on project deletion and guarding report/document/site deletions.
+- **Verification & Release Artifacts:** Added `backend/tests/test_phase10_release.py`, `test_analytics_missed_reporting_periods_parity`, `frontend/src/components/phase10-accessibility.test.tsx`, `tests/verify_phase10_e2e.py`, and `documentation/RELEASE_NOTES.md`. Passed full backend (`88 passed, 2 skipped`), frontend (`67 passed`, `tsc`, ESLint, `next build` `24/24`, `0` prod `npm audit` advisories), and `10/10` isolated Docker Compose + User Journeys A–D + real `qwen3:4b` + EN/TA report + backup/restore + HTTPS overlay E2E (`exit 0`).
+
 ## Next phase
 
-Phase 10 — Final Hardening, Competition Polish, and Release Readiness (progress: 9/10 roadmap phases complete — Phases 0–9 done).
+Post-v1.0.0 operational rollout (CA-signed TLS, DNS, SMTP relay, off-host backups, monitoring) and future roadmap enhancements (OCR, pgvector/RAG, Sentinel-2/NDVI satellite integration, bundled headless Chromium for Tamil PDF `ToUnicode`, Playwright interactive browser E2E, durable multi-host job queue, global dashboard batch query optimization). Progress: **10/10 roadmap phases complete — `v1.0.0` release ready for controlled deployment once target infrastructure prerequisites are provisioned.**

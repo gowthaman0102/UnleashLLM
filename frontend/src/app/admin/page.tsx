@@ -190,7 +190,7 @@ export default function AdminPage() {
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Badge tone="teal">Phase 8 · Administration</Badge>
+            <Badge tone="teal">Platform administration</Badge>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#12372a]">
               User, Role & Session Governance
             </h1>
@@ -227,7 +227,14 @@ export default function AdminPage() {
               {issuedReset.reset_token}
             </p>
             <p className="text-[11px] text-[#517166]">
-              Deliver out-of-band to user for `/reset-password`. Expires at{" "}
+              Deliver out-of-band to user for{" "}
+              <a
+                href="/reset-password"
+                className="font-semibold text-[#0f766e] hover:underline"
+              >
+                /reset-password
+              </a>
+              . Expires at{" "}
               {new Date(issuedReset.expires_at).toLocaleString()}.
             </p>
           </Card>
@@ -241,6 +248,7 @@ export default function AdminPage() {
             <div className="flex flex-wrap gap-2">
               <input
                 type="search"
+                aria-label="Search users by email or name"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search email or name..."

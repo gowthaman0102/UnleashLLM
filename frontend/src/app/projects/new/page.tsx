@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -37,6 +38,10 @@ export default function NewProjectPage() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if ((form.latitude === null) !== (form.longitude === null)) {
+      setError("Provide both latitude and longitude together, or leave both empty.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -139,10 +144,16 @@ export default function NewProjectPage() {
               />
             </label>
             {error && <p className="text-sm text-[#9a3f28] sm:col-span-2">{error}</p>}
-            <div className="sm:col-span-2">
+            <div className="flex flex-wrap gap-3 sm:col-span-2">
               <Button type="submit" disabled={saving}>
                 {saving ? "Creating…" : "Create project"}
               </Button>
+              <Link
+                href="/projects"
+                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#b8cbc5] bg-white px-5 text-sm font-semibold text-[#12372a] hover:bg-[#edf4f1]"
+              >
+                Cancel
+              </Link>
             </div>
           </form>
         </Card>
