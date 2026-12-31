@@ -263,6 +263,8 @@ def shutdown_all() -> None:
     root = root_dir()
     if not root.exists():
         return
+    current_pid = os.getpid()
+    multi_worker = settings.uvicorn_workers > 1
     for run_dir_path in root.iterdir():
         if not run_dir_path.is_dir():
             continue
@@ -273,6 +275,8 @@ def shutdown_all() -> None:
             try:
                 payload = json.loads(registry.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
+                continue
+            if multi_worker and payload.get("parent_pid") != current_pid:
                 continue
             pid = payload.get("pid")
             start_time = payload.get("process_start_time")

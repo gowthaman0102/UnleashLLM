@@ -1,10 +1,10 @@
 # TerraTrace AI — Project Status
 
-Last updated: 2026-12-30 23:54 IST
+Last updated: 2026-12-31 08:50 IST
 
 ## Current phase
 
-Phase 8 — Authentication and Security — complete and verified against PostgreSQL 18 (`20261230_0012 (head)`), local Ollama (`qwen3:4b`), FastAPI, and Next.js 16.5.3.
+Phase 9 — Integration and Deployment — complete and verified against PostgreSQL 18 (`20261230_0012 (head)`), Redis 8.4.10, Ollama 0.40.26 (`qwen3:4b` inside Docker), Nginx reverse proxy (HTTP + TLS 1.2/1.3 overlay), FastAPI (`terratrace-backend:local`), and Next.js 16.5.3 standalone (`terratrace-frontend:local`).
 
 ## Repository state
 
@@ -13,7 +13,8 @@ Phase 8 — Authentication and Security — complete and verified against Postgr
 - Target remote: `https://github.com/gowthaman0102/UnleashLLM`
 - Current branch: `main`
 - Alembic revision: `20261230_0012 (head)`
-- Ollama runtime: `ollama.exe` 0.33.3 with `qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, and `qwen2.5:7b` manifests installed locally
+- Docker runtime: Docker Engine `29.9.2` (linux/x86_64) / Compose `v5.6.1`
+- Ollama runtime: host `ollama.exe` `0.33.3` with local manifests (`qwen3:4b`, `qwen3:8b`, `qwen3:1.7b`, `qwen2.5:7b`) and containerized `ollama/ollama:0.40.26` (`qwen3:4b` verified in CPU mode)
 - Phase 3 DOCX extraction repair: fixed `DTD_ENTITY` false positive on prose `"system"`/`"public"`, Windows supervisor exception preservation/error taxonomy, 64-bit Win32 `ctypes` `wintypes` signatures, Windows worker exit detection, relative `extraction_temp_dir` alignment, and temp cleanup ordering; verified live on existing project/DOCX and `qwen3:4b`.
 
 ## Environment
@@ -129,12 +130,29 @@ Phase 8 — Authentication and Security — complete and verified against Postgr
 - Auth, RBAC & Project Isolation (`core/security.py`, `core/rbac.py`, `core/rate_limiter.py`, `core/middleware.py`, `api/deps.py`, `services/auth_service.py`, `services/admin_service.py`, `api/v1/auth.py`, `api/v1/admin.py`, `app/cli.py`): Implemented registration, login, HTTP-only SameSite cookies + double-submit CSRF, rotating refresh tokens with family reuse revocation, logout invalidation, profile/password rotation, forgot/reset password, brute-force lockout, sliding-window rate limits, administrator governance, non-hardcoded `create-admin` CLI, and project-scoped access + secure `GET /documents/{id}/download` enforcement across all Phases 1–8 routes.
 - Frontend Security UI (`frontend/src/app/login|register|forgot-password|reset-password|profile|admin|unauthorized`, `auth-provider.tsx`, `dashboard-shell.tsx`, `site-header.tsx`, `project-members-panel.tsx`, `lib/api.ts`, `next.config.ts`): Implemented `credentials: "include"` + CSRF header requests, 401 silent refresh + session-expired gating, 403 access-denied UI, role-aware nav, admin governance console, project team membership controls, and HTTP security headers (`23` Next.js production routes).
 
+## Phase 9 implementation
+
+- **Backend Production Readiness (`backend/requirements.prod.txt`, `app/core/config.py`, `app/core/rate_limiter.py`, `app/services/email_service.py`, `app/api/v1/health.py`, `app/main.py`, `app/ai/ollama_client.py`, job managers & `worker_registry.py`):**
+  - Split runtime (`requirements.prod.txt`, pinning `redis==7.4.1`) from test/lint tools (`requirements.txt`).
+  - Added `Settings` component URL synthesis (`POSTGRES_*` / `REDIS_*` with `quote_plus`) so `docker compose exec backend python -m app.cli ...` works without entrypoint wrappers; tightened production validators (placeholder secrets, `COOKIE_SECURE=true`, explicit non-wildcard CORS, disallowed `memory` email mode, HTTPS `FRONTEND_BASE_URL` for SMTP, Redis credentials required in prod, `OLLAMA_ALLOWED_HOSTS` allowlist).
+  - Implemented `RedisSlidingWindowRateLimiter` (atomic Lua script) with `AdaptiveRateLimiter` preserving in-process fallback and optional `RATE_LIMIT_FAIL_CLOSED`.
+  - Implemented configurable TLS/SSL SMTP password-reset delivery (`disabled`/`smtp`/`memory`) without logging tokens or URLs.
+  - Added `GET /api/v1/health/ready` (plus `/health` and `/health/ready` aliases), startup/shutdown structured lifecycle logging, and multi-worker stale-grace orphaned-job recovery safety.
+  - Added `Lohit-Tamil.ttf` fallback lookup in `report_pdf_renderer.py`.
+- **Frontend Production Standalone (`frontend/next.config.ts`, `frontend/src/lib/api.ts`, `frontend/src/app/healthz/route.ts`, `frontend/.env.example`):** Enabled `output: "standalone"`, added `/healthz`, and supported empty `NEXT_PUBLIC_API_BASE_URL` for same-origin reverse-proxy routing without leaking internal container hostnames.
+- **Containerization, Proxy & Ops (`docker/`, `docker-compose*.yml`, `.dockerignore`, `.gitattributes`, `.env.*.example`, `scripts/`, `documentation/DEPLOYMENT.md`):**
+  - Built non-root multi-stage images `terratrace-backend:local` (`456 MB`, UID `10001`, `fonts-lohit-taml`) and `terratrace-frontend:local` (`334 MB`, UID `10001`, standalone).
+  - Configured isolated `terratrace_data` (`internal: true` for Postgres 18 + Redis 8 AOF `--requirepass`) and `terratrace_app` (Ollama `0.40.26`, FastAPI, Next.js, Nginx `alpine-slim`).
+  - Added `docker-compose.prod.yml` (HTTP→HTTPS `301`, TLS 1.2/1.3, single HSTS header, blocked `/docs`/`/redoc`/`/openapi.json`, `cap_drop: [ALL]`, `no-new-privileges:true`) and optional `docker-compose.gpu.yml`.
+  - Added `scripts/backup-postgres.sh`, `scripts/restore-postgres.sh`, `scripts/ollama-pull.sh`, `scripts/generate-self-signed-cert.sh`, and cross-platform `scripts/ops.py`.
+
 ## Tested vs. unverified / remaining limitations
 
-- **Verified live:** PostgreSQL 18 (`20261230_0012`), Alembic isolated `0001 -> 0012 -> 0011 -> 0012` upgrade/downgrade cycle preserving pre-existing `public` data (`2` projects, `4` docs, `48` pages, `6` commitments), deterministic & API security suite (`75 passed, 2 skipped` across 77 backend tests), live Ollama `qwen3:4b` Phase 4–5 authenticated integration (`2 passed` in `47.43s`), Ruff format/lint & `compileall`, frontend Vitest (`63 passed` across `18` files), ESLint (`0` errors), `tsc --noEmit` (`0` errors), Next.js `16.5.3` production `next build` (`23/23` routes), and full 16-step live PostgreSQL + FastAPI + Next.js E2E verification across all 4 roles, cross-user 403 isolation, file downloads, session revocation, and logout invalidation with 100% synthetic cleanup.
-- **Verified in mocked/component suites:** Browser DOM flows via Vitest + React Testing Library (`63` tests) rather than an interactive Playwright/Chromium login session test.
-- **Remaining limitations:** Outbound email/SMTP delivery for forgot-password flows is not wired yet (uses delivery hook + admin recovery token issuance without public token disclosure); rate limiter stores buckets in process memory cleanly for single-instance deployment (external backing required for multi-worker horizontal scaling in Phase 9); Docker/CI deployment, HTTPS reverse proxy, OCR, and satellite remote-sensing (`"unavailable"`) belong to later/separate scopes.
+- **Verified locally (host):** PostgreSQL 18 (`20261230_0012 (head)`), Ruff check/format (`130` files clean), `compileall`, full backend `pytest -v` (`81 passed, 2 skipped` in `47.00s`, including controlled local SMTP server test & zero token-leak assertion), frontend Vitest (`63 passed` across `18` files), `tsc --noEmit` (`0` errors), ESLint (`0` errors), Next.js `16.5.3` standalone `next build` (`24/24` routes including `/healthz`), shell `bash -n` syntax checks, and secret scan (`0` real secrets). Host `public` schema baseline intact.
+- **Verified in containers (`tests/verify_docker_deployment.py` — 12/12 stages passed, exit 0):** Compose config validation (dev/prod/gpu), image builds, `postgres:18-alpine` + `redis:8.4.10-alpine` health, one-shot `migrate` (`0001 -> 20261230_0012`), `ollama/ollama:0.40.26` with `qwen3:4b`, 2-worker non-root FastAPI + non-root Next.js + Nginx proxy health, zero published internal ports, all `15` Next.js routes HTTP `200` with zero leaked internal hostnames, `app.cli create-admin` via synthesized URLs, registration/login/cookies/CSRF/refresh-rotation/replay-revocation + Redis rate-limit keys, real CPU-mode `qwen3:4b` commitment/evidence extraction + accountability analysis (`matches=1, findings=1`), bilingual Tamil PDF (`4` pages, `63700` bytes)/CSV/JSON downloads, RBAC/project isolation, container recreation/restart DB + file persistence, `pg_dump -Fc` backup/SHA-256 verification/isolated DB restore via `scripts/ops.py`, production backend weak-secret rejection, and production HTTPS Compose overlay (`301` redirect, TLS, single HSTS header, `/docs` `404`, `Secure` cookies).
+- **Production configuration requirements / infrastructure-dependent:** CA-signed TLS certificates, public DNS, production SMTP relay credentials, firewall rules, automated off-host encrypted storage/DB backups, centralized log shipping/alerting, and optional NVIDIA GPU runtime (`docker-compose.gpu.yml`).
+- **Remaining limitations:** Container backend renders Tamil PDFs via `pymupdf_story` + `fonts-lohit-taml` rather than bundling headless Chromium (so full HarfBuzz `ToUnicode` Tamil copy-paste requires Chromium via `REPORT_PDF_BROWSER_PATH`); multi-host horizontal scaling would benefit from an external durable job queue; OCR for scanned PDFs, vector/RAG search, and satellite/NDVI remote-sensing (`"unavailable"`) remain outside Phase 9 scope; no automated Playwright/Chromium interactive browser login session test ran.
 
 ## Next phase
 
-Phase 9 — Integration and Deployment (progress: 8/10 roadmap phases complete — Phases 0–8 done, Phases 9–10 remaining).
+Phase 10 — Final Hardening, Competition Polish, and Release Readiness (progress: 9/10 roadmap phases complete — Phases 0–9 done).

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 from urllib.parse import urlparse
 
@@ -28,18 +28,27 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-_LOCAL_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
-
-def _validate_local_url(base_url: str) -> str:
+def _validate_local_url(
+    base_url: str, *, allowed_hosts: Iterable[str] | None = None
+) -> str:
     cleaned = base_url.strip().rstrip("/")
     parsed = urlparse(cleaned)
     if parsed.scheme not in {"http", "https"}:
         raise LLMConfigurationError("Ollama base URL must use http or https.")
     host = (parsed.hostname or "").lower()
-    if host not in _LOCAL_LOOPBACK_HOSTS:
+    permitted = {
+        h.strip().lower()
+        for h in (
+            allowed_hosts
+            if allowed_hosts is not None
+            else settings.ollama_allowed_hosts
+        )
+        if h.strip()
+    }
+    if not host or host not in permitted:
         raise LLMConfigurationError(
-            "Only local loopback Ollama endpoints are permitted."
+            "Ollama endpoint host is not in the allowed local or internal service hosts."
         )
     return cleaned
 

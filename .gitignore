@@ -2,9 +2,13 @@
 .env
 .env.*
 !.env.example
+!.env.docker.example
+!.env.production.example
 *.pem
 *.key
+*.crt
 *.p12
+docker/nginx/certs/
 
 # Python
 __pycache__/
@@ -35,6 +39,8 @@ Thumbs.db
 # Local data and uploads
 uploads/
 storage/
+backups/
+*.dump
 *.sqlite
 *.sqlite3
 *.db

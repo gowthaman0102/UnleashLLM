@@ -73,13 +73,20 @@ def recover_orphaned_commitment_runs() -> int:
     try:
         with SessionLocal() as db:
             now = datetime.now(UTC)
-            result = db.execute(
-                update(CommitmentExtractionRun)
-                .where(
-                    CommitmentExtractionRun.status == "processing",
-                    CommitmentExtractionRun.worker_instance_id != INSTANCE_ID,
+            stmt = update(CommitmentExtractionRun).where(
+                CommitmentExtractionRun.status == "processing",
+                CommitmentExtractionRun.worker_instance_id != INSTANCE_ID,
+            )
+            if settings.uvicorn_workers > 1:
+                stale_cutoff = now - timedelta(
+                    seconds=max(
+                        settings.ollama_timeout_seconds * 2,
+                        settings.extraction_stale_grace_seconds,
+                    )
                 )
-                .values(
+                stmt = stmt.where(CommitmentExtractionRun.started_at <= stale_cutoff)
+            result = db.execute(
+                stmt.values(
                     status="failed",
                     completed_at=now,
                     updated_at=now,
@@ -389,8 +396,14 @@ def enqueue_commitment_extraction(
                 settings.extraction_stale_grace_seconds,
             )
         )
-        is_orphaned = active.worker_instance_id != INSTANCE_ID or (
-            not is_running_locally and active.started_at <= stale_cutoff
+        multi_worker = settings.uvicorn_workers > 1 or bool(settings.redis_url)
+        is_orphaned = (
+            (not is_running_locally and active.started_at <= stale_cutoff)
+            if multi_worker
+            else (
+                active.worker_instance_id != INSTANCE_ID
+                or (not is_running_locally and active.started_at <= stale_cutoff)
+            )
         )
         if is_orphaned and not is_running_locally:
             now = datetime.now(UTC)

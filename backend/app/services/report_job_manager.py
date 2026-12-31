@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import logging
 import threading
 from typing import Any
@@ -81,22 +81,25 @@ def recover_orphaned_reports() -> int:
     recovered = 0
     try:
         with SessionLocal() as db:
-            stale_ids = list(
-                db.scalars(
-                    select(Report.id).where(
-                        Report.status == "processing",
-                        Report.worker_instance_id != INSTANCE_ID,
-                    )
-                ).all()
-            )
             now = datetime.now(UTC)
-            result = db.execute(
-                update(Report)
-                .where(
-                    Report.status == "processing",
-                    Report.worker_instance_id != INSTANCE_ID,
+            id_stmt = select(Report.id).where(
+                Report.status == "processing",
+                Report.worker_instance_id != INSTANCE_ID,
+            )
+            upd_stmt = update(Report).where(
+                Report.status == "processing",
+                Report.worker_instance_id != INSTANCE_ID,
+            )
+            if settings.uvicorn_workers > 1:
+                stale_cutoff = now - timedelta(
+                    seconds=max(settings.report_generation_timeout_seconds * 2, 180)
                 )
-                .values(
+                id_stmt = id_stmt.where(Report.started_at <= stale_cutoff)
+                upd_stmt = upd_stmt.where(Report.started_at <= stale_cutoff)
+
+            stale_ids = list(db.scalars(id_stmt).all())
+            result = db.execute(
+                upd_stmt.values(
                     status="failed",
                     completed_at=now,
                     updated_at=now,

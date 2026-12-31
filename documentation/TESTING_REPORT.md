@@ -298,6 +298,40 @@ Phase 1 backend unit tests exist and pass without an active LLM. PostgreSQL and 
 - Frontend checks: `npx tsc --noEmit` (`0` errors), `npm run build` (Next.js `16.5.3` Turbopack, `23/23` routes built cleanly including `/login`, `/register`, `/forgot-password`, `/reset-password`, `/profile`, `/admin`, `/unauthorized`), `npm run lint` (`0` errors, `0` warnings), and `npm test` (`63 passed` across `18` test files including `phase8-auth.test.tsx` and CSRF/401-refresh checks in `api.test.ts`).
 - Live HTTP end-to-end verification (`uvicorn` + Next.js `npm start` + PostgreSQL 18): booted administrator cleanly via `app.cli create-admin`, registered `project_owner`/`reviewer`/`stakeholder`/`outsider` accounts (`stakeholder` default), upgraded roles as admin, tested project creation, project member assignment, document upload & `GET /documents/{id}/download` with `nosniff`, separation-of-duties review enforcement (`403` owner vs `200` reviewer), stakeholder unapproved-evidence isolation (`403 -> 200`), report generation + PDF/CSV/JSON downloads, outsider cross-project denial (`403`), admin session revocation (`401` immediate + refresh blocked), logout invalidation (`401`), HTTP `200` + security headers across Next.js routes, and verified complete cleanup restoring baseline DB counts (`users: 0, projects: 2, documents: 4, commitments: 6, reports: 0`) and `storage/uploads` (`2` files).
 
+## Phase 9 validation and results (Integration & Deployment)
+
+- **Backend regression & Phase 9 tests (`backend/`):**
+  - Ruff lint (`ruff check app tests`): passed (`All checks passed!`).
+  - Ruff format check (`ruff format --check app tests`): passed (`130 files already formatted`).
+  - Python compile (`python -m compileall -q app tests`): passed (`exit 0`).
+  - Alembic host revision (`alembic current`): `20261230_0012 (head)`.
+  - Full pytest suite (`pytest -v`, opt-in host live Ollama tests skipped without `RUN_LIVE_OLLAMA_TESTS=1`): `81 passed, 2 skipped, 1 warning in 47.00s` (includes 6 new tests in `tests/test_deployment_and_ops.py`: production validators + placeholder secret rejection + component `POSTGRES_*`/`REDIS_*` URL synthesis with special-character encoding, `/api/v1/health/ready` dependency + graceful Ollama-offline checks, Redis Lua sliding-window + adaptive fallback/fail-closed limiter, memory + controlled local SMTP server password-reset delivery with zero token logging, multi-worker startup recovery preserving recent sibling jobs, and Docker/Compose/Nginx hardening assertions).
+- **Frontend regression & standalone build (`frontend/`):**
+  - Vitest (`npm test`): `63 passed` across `18` test files (includes empty same-origin proxy base URL test in `src/lib/api.test.ts`).
+  - TypeScript (`npx tsc --noEmit`): passed (`0` errors).
+  - ESLint (`npm run lint`): passed (`0` errors, `0` warnings).
+  - Production standalone build (`NEXT_PUBLIC_API_BASE_URL="" npm run build`, Next.js `16.5.3` Turbopack): passed (`24/24` routes including `/healthz`; `.next/standalone/server.js` verified present).
+- **Shell & ops tooling validation:** `bash -n` passed on all 5 shell scripts (`docker/backend-entrypoint.sh`, `scripts/backup-postgres.sh`, `scripts/restore-postgres.sh`, `scripts/ollama-pull.sh`, `scripts/generate-self-signed-cert.sh`); `ruff check` and `py_compile` passed on `scripts/ops.py` and `tests/verify_docker_deployment.py`; `docker compose config -q` validated base, `prod`, and `gpu` overlays.
+- **Full 12-stage live Docker Compose E2E (`tests/verify_docker_deployment.py`, isolated project, exited `0`):**
+  1. Compose config validation + image builds (`terratrace-backend:local` `456 MB`, `terratrace-frontend:local` `334 MB`).
+  2. `postgres:18-alpine` and `redis:8.4.10-alpine` (`--requirepass`, AOF) healthy on internal `terratrace_data` network.
+  3. One-shot `migrate` service applied `0001 -> 20261230_0012 (head)` on fresh empty PostgreSQL 18 DB.
+  4. `ollama/ollama:0.40.26` started healthy; exact `qwen3:4b` manifest + blobs loaded into persistent `ollama_models` volume and verified via `ollama list`.
+  5. 2-worker FastAPI backend, standalone Next.js frontend, and `nginx:alpine-slim` reverse proxy all reached `healthy`.
+  6. Verified non-root UIDs (`10001` on backend & frontend) and zero published host ports (`HostConfig.PortBindings`) on `postgres`, `redis`, `ollama`, `backend`, and `frontend`.
+  7. Verified `/api/v1/health/live`, `/api/v1/health`, `/api/v1/health/ready` (`database`, `storage`, `redis`, and `llm` all `healthy` with `model_available=true`), `X-Request-ID`, security headers, and HTTP `200` on all `15` Next.js routes (`/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/profile`, `/admin`, `/projects`, `/reports`, `/analytics`, `/geospatial`, `/dashboard`, `/commitments`, `/evidence`, `/accountability`) with zero leaked `localhost:8000` or `backend:8000`.
+  8. Verified `docker compose exec backend python -m app.cli create-admin` using synthesized `DATABASE_URL`/`REDIS_URL`, stakeholder registration, cookie-based login (`HttpOnly` refresh cookie), CSRF `403` enforcement, role promotion, refresh-token rotation behind proxy, and Redis `terratrace:ratelimit:*` keys across workers.
+  9. Verified full workflow through Nginx proxy: project creation, member assignment, TXT upload/text extraction/download integrity, outsider `403` isolation, live CPU-mode `qwen3:4b` commitment extraction (`candidates=1`) + separation-of-duties review (`403` owner vs `200` reviewer), live `qwen3:4b` evidence extraction (`candidates=1`) + approval, live `qwen3:4b` accountability analysis (`matches=1, findings=1`), bilingual Tamil PDF (`4` pages, `63700` bytes) + CSV (`UTF-8 BOM`) + JSON downloads, logout invalidation (`401`), and rotated refresh-token replay rejection (`401`).
+  10. Verified database & file storage persistence across `--force-recreate` of `backend`/`frontend` and restarts of `postgres`/`redis`/`proxy`.
+  11. Verified `scripts/ops.py backup` (`pg_dump -Fc`, `.sha256` sidecar, `pg_restore --list`) and isolated `scripts/ops.py restore` into `terratrace_restore_verify` with matching table counts.
+  12. Verified fresh production backend container refuses weak `SECRET_KEY`, and verified `docker-compose.prod.yml` HTTPS overlay (self-signed staging cert): HTTP→HTTPS `301` redirect, TLS `/api/v1/health/ready` `200`, exactly one `Strict-Transport-Security` header, `/docs` `404`, and `Secure` attribute on all auth cookies.
+- **Note on earlier caught defects fixed prior to final pass:**
+  - `docker/backend.Dockerfile` pip install timed out while sharing bandwidth with the 3.5 GB Ollama image pull → added `--default-timeout=120 --retries 5`.
+  - `tests/verify_docker_deployment.py` `docker compose port` returned false positive on exposed-only internal ports → switched to authoritative `HostConfig.PortBindings` inspection.
+  - `docker compose exec backend python -m app.cli create-admin` bypassed shell entrypoint → moved component `POSTGRES_*`/`REDIS_*` URL synthesis (`quote_plus`) into `app/core/config.py` `Settings`, then rebuilt and reran all 12 E2E stages to `exit 0`.
+  - Cosmetic print key in `tests/verify_docker_deployment.py` updated from `pdf_renderer` to `pdf_renderer_engine` after `task-498` (no runtime code changed).
+- **Verified vs. infrastructure-dependent:** All container/proxy/TLS/Redis/backup/SMTP-test-sink checks executed live; CA-signed TLS certificates, public DNS, real production SMTP relays, off-host backup retention jobs, centralized log aggregation, and NVIDIA GPU runtime remain target-environment prerequisites.
+
 ## Planned test layers
 
 1. Backend unit tests for deterministic business logic.

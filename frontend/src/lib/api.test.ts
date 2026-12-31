@@ -15,9 +15,15 @@ afterEach(() => {
 });
 
 describe("frontend API client", () => {
-  it("uses the configured API base URL", () => {
+  it("uses the configured API base URL and supports empty same-origin proxy base URL", () => {
     process.env.NEXT_PUBLIC_API_BASE_URL = "http://api.example.test/";
     expect(getApiBaseUrl()).toBe("http://api.example.test");
+
+    process.env.NEXT_PUBLIC_API_BASE_URL = "";
+    expect(getApiBaseUrl()).toBe("");
+
+    process.env.NEXT_PUBLIC_API_BASE_URL = "/";
+    expect(getApiBaseUrl()).toBe("");
   });
 
   it("fetches live health from the backend", async () => {

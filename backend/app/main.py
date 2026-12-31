@@ -2,10 +2,12 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.health import health as v1_health, readiness as v1_readiness
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -33,17 +35,34 @@ from app.services.report_job_manager import (
 )
 from app.services.worker_registry import shutdown_all, startup_cleanup
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     """Configure application lifecycle resources."""
     configure_logging()
+    logger.info(
+        "Starting TerraTrace AI API (env=%s, version=%s, workers=%s, rate_limit_backend=%s, email_mode=%s, ollama_model=%s)",
+        settings.app_env,
+        settings.app_version,
+        settings.uvicorn_workers,
+        "redis"
+        if (
+            settings.rate_limit_backend == "redis"
+            or (settings.rate_limit_backend == "auto" and settings.redis_url)
+        )
+        else "memory",
+        settings.email_delivery_mode,
+        settings.ollama_model,
+    )
     startup_cleanup()
     recover_orphaned_commitment_runs()
     recover_orphaned_evidence_runs()
     recover_orphaned_accountability_runs()
     recover_orphaned_reports()
     yield
+    logger.info("Shutting down TerraTrace AI API background pools and workers.")
     shutdown_commitment_jobs(wait=True)
     shutdown_evidence_jobs(wait=True)
     shutdown_accountability_jobs(wait=True)
@@ -75,6 +94,15 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(application)
     application.include_router(api_router, prefix=settings.api_v1_prefix)
+
+    @application.get("/health", include_in_schema=False)
+    def root_health(response: Response) -> dict[str, object]:
+        return v1_health(response)
+
+    @application.get("/health/ready", include_in_schema=False)
+    def root_readiness(response: Response) -> dict[str, object]:
+        return v1_readiness(response)
+
     return application
 
 

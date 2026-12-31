@@ -82,13 +82,20 @@ def recover_orphaned_accountability_runs() -> int:
     try:
         with SessionLocal() as db:
             now = datetime.now(UTC)
-            result = db.execute(
-                update(AccountabilityAnalysisRun)
-                .where(
-                    AccountabilityAnalysisRun.status == "processing",
-                    AccountabilityAnalysisRun.worker_instance_id != INSTANCE_ID,
+            stmt = update(AccountabilityAnalysisRun).where(
+                AccountabilityAnalysisRun.status == "processing",
+                AccountabilityAnalysisRun.worker_instance_id != INSTANCE_ID,
+            )
+            if settings.uvicorn_workers > 1:
+                stale_cutoff = now - timedelta(
+                    seconds=max(
+                        settings.ollama_timeout_seconds * 2,
+                        settings.extraction_stale_grace_seconds,
+                    )
                 )
-                .values(
+                stmt = stmt.where(AccountabilityAnalysisRun.started_at <= stale_cutoff)
+            result = db.execute(
+                stmt.values(
                     status="failed",
                     completed_at=now,
                     updated_at=now,
@@ -486,10 +493,16 @@ def enqueue_accountability_analysis(
                 settings.extraction_stale_grace_seconds,
             )
         )
-        if (
-            active.worker_instance_id != INSTANCE_ID
-            or (not is_running_locally and active.started_at <= stale_cutoff)
-        ) and not is_running_locally:
+        multi_worker = settings.uvicorn_workers > 1 or bool(settings.redis_url)
+        is_orphaned = (
+            (not is_running_locally and active.started_at <= stale_cutoff)
+            if multi_worker
+            else (
+                active.worker_instance_id != INSTANCE_ID
+                or (not is_running_locally and active.started_at <= stale_cutoff)
+            )
+        )
+        if is_orphaned and not is_running_locally:
             now = datetime.now(UTC)
             active.status = "failed"
             active.completed_at = now

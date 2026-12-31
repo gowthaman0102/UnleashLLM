@@ -1,0 +1,49 @@
+services:
+  migrate:
+    environment:
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:?BACKEND_CORS_ORIGINS must list explicit HTTPS origins in production}
+
+  backend:
+    environment:
+      APP_ENV: production
+      COOKIE_SECURE: "true"
+      RATE_LIMIT_BACKEND: redis
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:?BACKEND_CORS_ORIGINS must list explicit HTTPS origins in production}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?FRONTEND_BASE_URL must use https:// in production}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  proxy:
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?SERVER_NAME must be configured in production}
+      NGINX_CLIENT_MAX_BODY_SIZE: ${NGINX_CLIENT_MAX_BODY_SIZE:-30m}
+      HTTPS_REDIRECT_PORT_SUFFIX: ${HTTPS_REDIRECT_PORT_SUFFIX:-}
+      NGINX_ENVSUBST_FILTER: "^(SERVER_NAME|NGINX_CLIENT_MAX_BODY_SIZE|HTTPS_REDIRECT_PORT_SUFFIX)$$"
+    volumes:
+      - ./docker/nginx/prod.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./docker/nginx/snippets:/etc/nginx/snippets:ro
+      - ${TLS_CERTS_DIR:-./docker/nginx/certs}:/etc/nginx/certs:ro
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true

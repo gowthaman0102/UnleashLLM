@@ -8,7 +8,9 @@ The project is being developed for the Unleash LLM Innovation Challenge — Edit
 
 ## Current status
 
-Phase 8 — Authentication and Security — is complete alongside Phases 1–7 (`projects`, `documents`, AI `commitments`, `evidence`, `accountability`, `analytics`, `geospatial`, bilingual `reports`, and RBAC `auth`/`admin`).
+Phase 9 — Integration and Deployment — is complete alongside Phases 1–8 (`projects`, `documents`, AI `commitments`, `evidence`, `accountability`, `analytics`, `geospatial`, bilingual `reports`, RBAC `auth`/`admin`, Docker Compose stack, Nginx reverse proxy with HTTPS overlay, Redis distributed rate limiting, SMTP password-reset delivery, operational health/readiness endpoints, and PostgreSQL backup/restore tooling).
+
+See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md) for full container deployment, TLS, Ollama model, SMTP, backup/restore, and troubleshooting instructions.
 
 ## Planned architecture
 
@@ -268,6 +270,46 @@ cd backend
 - Rate limiting uses a bounded in-memory sliding-window store per backend worker process; multi-instance horizontal scaling in Phase 9 will need shared Redis/external rate-limit backing.
 - Legacy pre-Phase-8 projects (`created_by_id IS NULL`) require administrator access or explicit `ProjectMembership` assignment for non-admin users.
 - Local development uses `COOKIE_SECURE=false` over plain HTTP `localhost`; TLS/HTTPS termination and `COOKIE_SECURE=true` are mandatory before any networked deployment.
+
+### Phase 9: Integration and Deployment
+
+Phase 9 packages TerraTrace AI for reproducible, security-hardened container deployment via Docker Compose without modifying Phase 1–8 business logic:
+
+- **Containerized Stack (`docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.gpu.yml`):**
+  - `postgres` (`postgres:18-alpine`) and `redis` (`redis:8.4.10-alpine` with `--requirepass` and AOF) on isolated internal network `terratrace_data` (`internal: true`, zero published host ports).
+  - `ollama` (`ollama/ollama:0.40.26`, default CPU with optional NVIDIA overlay `docker-compose.gpu.yml`, persistent `ollama_models` volume, `qwen3:4b` default model, zero published host ports).
+  - One-shot `migrate` service (`profiles: ["ops"]`) running `alembic upgrade head` explicitly outside API workers.
+  - `backend` (`docker/backend.Dockerfile`, `requirements.prod.txt`, non-root UID `10001`, persistent `app_uploads`/`app_reports`/`app_extraction_temp` volumes, `fonts-lohit-taml` for Tamil PDF fallback, configurable `UVICORN_WORKERS`, graceful shutdown).
+  - `frontend` (`docker/frontend.Dockerfile`, Next.js `16.5.3` `output: "standalone"`, non-root UID `10001`, `/healthz` readiness route, same-origin reverse-proxy API base URL `""`).
+  - `proxy` (`nginx:alpine-slim`, single public entry point, HTTP→HTTPS `301` redirect in prod, TLS 1.2/1.3, single HSTS header, upload size/timeout limits, blocks `/docs`/`/redoc`/`/openapi.json` in prod, `X-Request-ID` forwarding, `$remote_addr` rate-limit client IP protection).
+- **Distributed Rate Limiting, SMTP & Readiness (`app/core/rate_limiter.py`, `app/services/email_service.py`, `app/api/v1/health.py`, `app/core/config.py`):**
+  - Atomic Redis Lua sliding-window rate limiter (`RATE_LIMIT_BACKEND=auto|memory|redis`, `RATE_LIMIT_FAIL_CLOSED`) preserving existing in-process fallback.
+  - Configurable TLS/SSL SMTP password-reset delivery (`EMAIL_DELIVERY_MODE=disabled|smtp|memory`) without logging tokens, preserving non-enumerating `202` responses and rejecting `memory` mode or plain HTTP links in production.
+  - `Settings` synthesizes `DATABASE_URL` and `REDIS_URL` from `POSTGRES_*` / `REDIS_*` component env vars (URL-encoded) so `docker compose exec backend python -m app.cli ...` works directly without entrypoint wrappers.
+  - `GET /api/v1/health/ready` (plus `/health` and `/health/ready` aliases) reports DB, writable storage, Redis status, and non-blocking Ollama status; multi-worker orphaned-job recovery respects stale-grace thresholds so sibling workers' active jobs are preserved.
+- **Operational Tooling (`scripts/backup-postgres.sh`, `scripts/restore-postgres.sh`, `scripts/ollama-pull.sh`, `scripts/generate-self-signed-cert.sh`, `scripts/ops.py`):** Verified `pg_dump -Fc` backups with `.sha256` sidecars, retention pruning, isolated database restoration checks, and live protection against accidental live-DB overwrites.
+- **Quick Start (Docker):**
+
+```bash
+cp .env.docker.example .env.docker
+# Replace all CHANGE_ME_* values in .env.docker first.
+docker compose --env-file .env.docker build
+docker compose --env-file .env.docker up -d postgres redis
+docker compose --env-file .env.docker --profile ops run --rm migrate
+docker compose --env-file .env.docker up -d ollama backend frontend proxy
+./scripts/ollama-pull.sh qwen3:4b
+docker compose --env-file .env.docker exec backend \
+  python -m app.cli create-admin --email admin@example.org --full-name "Platform Administrator"
+```
+
+Full production HTTPS, GPU, SMTP, backup/restore, update, and troubleshooting documentation lives in [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md).
+
+#### Known limitations (Phase 9)
+
+- Real CA-signed TLS certificates, domain DNS, production SMTP relay credentials, cloud firewall rules, and off-host encrypted backup storage must be provisioned in the target hosting environment before public launch.
+- Backend container uses `fonts-lohit-taml` + `pymupdf_story` for portable Tamil/English PDF rendering without bundling headless Chromium; full HarfBuzz `ToUnicode` Tamil search/copy-paste requires Chromium (`REPORT_PDF_BROWSER_PATH`).
+- Host-local single-container deployment supports multi-worker Uvicorn with Redis rate limiting and PostgreSQL stale-run grace windows; multi-host horizontal scaling would benefit from an external durable job queue for AI extraction and PDF rendering.
+- OCR for image-only PDFs, vector/RAG semantic search, and satellite/NDVI remote-sensing (`"unavailable"`) remain outside Phase 9 scope.
 
 ## Safety and data labeling
 

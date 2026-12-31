@@ -1,0 +1,49 @@
+# Version control & local secrets
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+!.env.docker.example
+!.env.production.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Python virtual environments & caches
+**/.venv
+**/venv
+**/env
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/*.egg-info
+**/dist
+**/build
+
+# Node & Next.js build artifacts
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/coverage
+**/*.tsbuildinfo
+
+# Persistent runtime data, uploads, reports, backups, and certs
+storage
+uploads
+backups
+logs
+*.log
+*.sqlite
+*.sqlite3
+*.db
+docker/nginx/certs
+
+# Documentation & CI artifacts not needed in runtime images
+documentation
+.github
+tests
+backend/tests

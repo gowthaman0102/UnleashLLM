@@ -33,9 +33,14 @@ def register_password_reset_delivery_hook(hook: ResetDeliveryHook | None) -> Non
 def emit_password_reset_delivery(
     email: str, raw_token: str, expires_at: datetime
 ) -> None:
-    """Deliver a newly generated reset token to the configured delivery hook if present."""
+    """Deliver a newly generated reset token via test hook or configured SMTP service."""
     if _reset_delivery_hook is not None:
         _reset_delivery_hook(email, raw_token, expires_at)
+        return
+
+    from app.services.email_service import deliver_password_reset_email
+
+    deliver_password_reset_email(email, raw_token, expires_at)
 
 
 def validate_password_policy(password: str, *, min_length: int | None = None) -> None:

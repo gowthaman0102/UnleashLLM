@@ -208,10 +208,17 @@ function notifyAuthExpired(): void {
 }
 
 export function getApiBaseUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ??
-    DEFAULT_API_BASE_URL
-  );
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (configured !== undefined) {
+    return configured.replace(/\/$/, "");
+  }
+  if (
+    typeof window !== "undefined" &&
+    process.env.NODE_ENV === "production"
+  ) {
+    return "";
+  }
+  return DEFAULT_API_BASE_URL;
 }
 
 export async function apiRequest<T>(

@@ -3,13 +3,21 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 ROOT_DIR = Path(__file__).resolve().parents[3]
+
+_PLACEHOLDER_SECRETS = {
+    "change-me",
+    "changeme",
+    "replace-with-at-least-32-random-characters-in-production",
+    "dev-secret",
+}
+_PLACEHOLDER_PREFIXES = ("replace-with-", "change_me", "change-me")
 
 
 class Settings(BaseSettings):
@@ -154,10 +162,74 @@ class Settings(BaseSettings):
         default=None, validation_alias="REPORT_FONT_PATH"
     )
 
+    # Deployment, ASGI & distributed rate limiting
+    uvicorn_workers: int = Field(
+        default=1, ge=1, le=32, validation_alias="UVICORN_WORKERS"
+    )
+    forwarded_allow_ips: str = Field(
+        default="127.0.0.1", validation_alias="FORWARDED_ALLOW_IPS"
+    )
+    postgres_host: str = Field(default="localhost", validation_alias="POSTGRES_HOST")
+    postgres_port: int = Field(
+        default=5432, ge=1, le=65535, validation_alias="POSTGRES_PORT"
+    )
+    postgres_db: str = Field(default="terratrace_db", validation_alias="POSTGRES_DB")
+    postgres_user: str = Field(default="terratrace", validation_alias="POSTGRES_USER")
+    postgres_password: str | None = Field(
+        default=None, validation_alias="POSTGRES_PASSWORD"
+    )
+    redis_host: str = Field(default="redis", validation_alias="REDIS_HOST")
+    redis_port: int = Field(default=6379, ge=1, le=65535, validation_alias="REDIS_PORT")
+    redis_db: int = Field(default=0, ge=0, le=15, validation_alias="REDIS_DB")
+    redis_password: str | None = Field(default=None, validation_alias="REDIS_PASSWORD")
+    redis_url: str | None = Field(default=None, validation_alias="REDIS_URL")
+    rate_limit_backend: Literal["auto", "memory", "redis"] = Field(
+        default="auto", validation_alias="RATE_LIMIT_BACKEND"
+    )
+    rate_limit_fail_closed: bool = Field(
+        default=False, validation_alias="RATE_LIMIT_FAIL_CLOSED"
+    )
+    backup_retention_days: int = Field(
+        default=14, ge=1, le=3650, validation_alias="BACKUP_RETENTION_DAYS"
+    )
+
+    # SMTP and email delivery
+    email_delivery_mode: Literal["disabled", "smtp", "memory"] = Field(
+        default="disabled", validation_alias="EMAIL_DELIVERY_MODE"
+    )
+    smtp_host: str | None = Field(default=None, validation_alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, ge=1, le=65535, validation_alias="SMTP_PORT")
+    smtp_username: str | None = Field(default=None, validation_alias="SMTP_USERNAME")
+    smtp_password: str | None = Field(default=None, validation_alias="SMTP_PASSWORD")
+    smtp_from_email: str = Field(
+        default="no-reply@terratrace.local", validation_alias="SMTP_FROM_EMAIL"
+    )
+    smtp_from_name: str = Field(
+        default="TerraTrace AI", validation_alias="SMTP_FROM_NAME"
+    )
+    smtp_use_tls: bool = Field(default=True, validation_alias="SMTP_USE_TLS")
+    smtp_use_ssl: bool = Field(default=False, validation_alias="SMTP_USE_SSL")
+    smtp_timeout_seconds: int = Field(
+        default=15, ge=1, le=60, validation_alias="SMTP_TIMEOUT_SECONDS"
+    )
+    frontend_base_url: str = Field(
+        default="http://localhost:3000", validation_alias="FRONTEND_BASE_URL"
+    )
+
     # Ollama and LLM settings
     ollama_base_url: str = Field(
         default="http://localhost:11434",
         validation_alias="OLLAMA_BASE_URL",
+    )
+    ollama_allowed_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [
+            "localhost",
+            "127.0.0.1",
+            "::1",
+            "ollama",
+            "host.docker.internal",
+        ],
+        validation_alias="OLLAMA_ALLOWED_HOSTS",
     )
     ollama_model: str = Field(
         default="qwen3:4b",
@@ -205,19 +277,46 @@ class Settings(BaseSettings):
         validation_alias="LLM_ENABLE_THINKING",
     )
 
+    @field_validator("ollama_allowed_hosts", mode="before")
+    @classmethod
+    def parse_ollama_allowed_hosts(cls, value: object) -> object:
+        """Parse comma-separated allowed internal/local Ollama hostnames."""
+        if isinstance(value, str):
+            return [host.strip().lower() for host in value.split(",") if host.strip()]
+        return value
+
     @field_validator("ollama_base_url")
     @classmethod
     def validate_ollama_base_url(cls, value: str) -> str:
-        """Ensure Ollama communication uses a local-only HTTP/HTTPS URL."""
+        """Normalize Ollama URL and require HTTP/HTTPS scheme."""
         cleaned = value.strip().rstrip("/")
         parsed = urlparse(cleaned)
-        if parsed.scheme not in {"http", "https"}:
-            raise ValueError("OLLAMA_BASE_URL must use http or https.")
-        host = (parsed.hostname or "").lower()
-        if host not in {"localhost", "127.0.0.1", "::1"}:
-            raise ValueError(
-                "OLLAMA_BASE_URL must target a local loopback host (localhost, 127.0.0.1, or ::1)."
-            )
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("OLLAMA_BASE_URL must use a valid http or https URL.")
+        return cleaned
+
+    @field_validator("frontend_base_url")
+    @classmethod
+    def validate_frontend_base_url(cls, value: str) -> str:
+        """Normalize frontend URL used in email recovery links."""
+        cleaned = value.strip().rstrip("/")
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("FRONTEND_BASE_URL must use a valid http or https URL.")
+        return cleaned
+
+    @field_validator("redis_url")
+    @classmethod
+    def validate_redis_url(cls, value: str | None) -> str | None:
+        """Validate Redis connection URL scheme when configured."""
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in {"redis", "rediss"} or not parsed.hostname:
+            raise ValueError("REDIS_URL must use redis:// or rediss:// with a host.")
         return cleaned
 
     @field_validator("ollama_model")
@@ -231,27 +330,90 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_chunk_settings(self) -> "Settings":
-        """Ensure chunk overlap is strictly smaller than chunk size and security defaults hold."""
+        """Assemble URLs from component env vars when unset and enforce security/chunk invariants."""
+        if "database_url" not in self.model_fields_set and self.postgres_password:
+            user = quote_plus(self.postgres_user)
+            password = quote_plus(self.postgres_password)
+            db_name = quote_plus(self.postgres_db)
+            self.database_url = f"postgresql+psycopg://{user}:{password}@{self.postgres_host}:{self.postgres_port}/{db_name}"
+
+        if not self.redis_url and self.redis_password:
+            password = quote_plus(self.redis_password)
+            self.redis_url = f"redis://:{password}@{self.redis_host}:{self.redis_port}/{self.redis_db}"
+
         if self.llm_chunk_overlap_chars >= self.llm_chunk_size_chars:
             raise ValueError(
                 "LLM_CHUNK_OVERLAP_CHARS must be smaller than LLM_CHUNK_SIZE_CHARS."
             )
+
+        ollama_host = (urlparse(self.ollama_base_url).hostname or "").lower()
+        allowed_ollama = {
+            h.strip().lower() for h in self.ollama_allowed_hosts if h.strip()
+        }
+        if ollama_host not in allowed_ollama:
+            raise ValueError(
+                "OLLAMA_BASE_URL host is not in OLLAMA_ALLOWED_HOSTS (local loopback or approved private service host required)."
+            )
+
+        if self.smtp_use_tls and self.smtp_use_ssl:
+            raise ValueError("SMTP_USE_TLS and SMTP_USE_SSL cannot both be true.")
+
+        if self.email_delivery_mode == "smtp":
+            if not self.smtp_host or not self.smtp_host.strip():
+                raise ValueError(
+                    "SMTP_HOST is required when EMAIL_DELIVERY_MODE is 'smtp'."
+                )
+            if "@" not in self.smtp_from_email:
+                raise ValueError(
+                    "SMTP_FROM_EMAIL must be a valid email address when EMAIL_DELIVERY_MODE is 'smtp'."
+                )
+
+        if self.rate_limit_backend == "redis" and not self.redis_url:
+            raise ValueError(
+                "REDIS_URL is required when RATE_LIMIT_BACKEND is 'redis'."
+            )
+
         if self.cookie_samesite == "none" and not self.cookie_secure:
             raise ValueError(
                 "COOKIE_SECURE must be true when COOKIE_SAMESITE is 'none'."
             )
+
         if self.app_env.strip().lower() == "production":
             key = self.secret_key.strip()
-            if not key or key == "change-me" or len(key) < 32:
+            if (
+                not key
+                or key.lower() in _PLACEHOLDER_SECRETS
+                or key.lower().startswith(_PLACEHOLDER_PREFIXES)
+                or len(key) < 32
+            ):
                 raise ValueError(
                     "SECRET_KEY must be at least 32 non-default characters in production."
                 )
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production.")
-            if not self.cors_origins or "*" in self.cors_origins:
+            if not self.cors_origins or any(
+                "*" in origin for origin in self.cors_origins
+            ):
                 raise ValueError(
                     "BACKEND_CORS_ORIGINS must explicitly list origins without '*' in production."
                 )
+            if self.email_delivery_mode == "memory":
+                raise ValueError(
+                    "EMAIL_DELIVERY_MODE='memory' is for automated testing only and is disallowed in production."
+                )
+            if (
+                self.email_delivery_mode == "smtp"
+                and not self.frontend_base_url.startswith("https://")
+            ):
+                raise ValueError(
+                    "FRONTEND_BASE_URL must use https:// when SMTP email delivery is enabled in production."
+                )
+            if self.redis_url:
+                parsed_redis = urlparse(self.redis_url)
+                if not parsed_redis.password:
+                    raise ValueError(
+                        "REDIS_URL must include authentication credentials in production."
+                    )
         return self
 
     @field_validator("cors_origins", mode="before")
